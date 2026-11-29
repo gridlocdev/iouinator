@@ -22,8 +22,8 @@ function rows(): { label: string; mac: string[]; other: string[] }[] {
     .map(([label = '', mac = '', other = '']) => ({ label, mac: bold(mac), other: bold(other) }));
 }
 
-/** Keys in the doc that aren't catalog shortcuts on purpose: the context menu key. */
-const NOT_COMMANDS = new Set(['⇧F10', 'Shift+F10']);
+/** Keys in the doc that aren't catalog shortcuts on purpose: the context menu key, and ⌘↩ in forms. */
+const NOT_COMMANDS = new Set(['⇧F10', 'Shift+F10', '⌘↩', 'Ctrl+Enter']);
 
 describe('docs/controls.md', () => {
   for (const mac of [true, false]) {

@@ -58,6 +58,7 @@ export {
   useScrollIntoView,
 } from './components/domHooks.ts';
 export { Dialog } from './components/Dialog.tsx';
+export { submitByKey } from './components/submitKey.ts';
 export { focusables, trapIndex, trapTab } from './components/focusTrap.ts';
 export { Icon } from './components/Icon.tsx';
 export { ListPopup, listStep } from './components/ListPopup.tsx';

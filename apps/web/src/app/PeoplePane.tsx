@@ -1,7 +1,7 @@
 /** The People pane (PRD §3): the add field, then each person with their balance. */
 import { useRef, useState } from 'preact/hooks';
 import { MAX_NAME, formatCents } from '@iouinator/core';
-import { useFocusRequest } from '@iouinator/ui';
+import { useFocusRequest, submitByKey } from '@iouinator/ui';
 import type { AppController } from './controller.ts';
 
 /** `+$12.50` (is owed), `−$4.00` (owes) or `settled`. */
@@ -30,6 +30,7 @@ export function PeoplePane({ app }: { readonly app: AppController }) {
       ) : (
         <form
           class="iou-add-person"
+          onKeyDown={(e) => submitByKey(e.currentTarget, e)}
           onSubmit={(e) => {
             e.preventDefault();
             const problem = app.addPerson(name);

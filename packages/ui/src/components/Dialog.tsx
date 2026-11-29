@@ -1,11 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { isComposingKey, isSubmitKey, isUndoKey } from '../commands/shortcut.ts';
+import { isComposingKey, isUndoKey } from '../commands/shortcut.ts';
+import { submitByKey } from './submitKey.ts';
 import { trapTab } from './focusTrap.ts';
 
 /**
  * The one modal dialog: labelled by its title, Escape and a click on the backdrop close it, ⌘Enter (Ctrl+Enter)
- * submits it from any field, Tab stays inside it, focus moves in when it opens and goes back where it was when it closes.
+ * runs its primary button from any field, Tab stays inside it, focus moves in when it opens and goes back where it was when it closes.
  */
 export function Dialog(props: {
   readonly title: string;
@@ -50,10 +51,8 @@ export function Dialog(props: {
             e.preventDefault();
             e.stopPropagation();
             props.onClose();
-          } else if (props.onSubmit && isSubmitKey(e)) {
-            e.preventDefault();
-            e.stopPropagation();
-            ref.current?.requestSubmit();
+          } else if (submitByKey(ref.current, e)) {
+            // ⌘Enter ran the primary button (Done, Save, Rename…), as a click would.
           } else if (isUndoKey(e) && !keepsOwnUndo(e.target)) {
             // The browser's own undo would take back typing in a field behind the dialog, and move the keyboard
             // there. A text field in the dialog keeps its undo.

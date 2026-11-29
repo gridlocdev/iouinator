@@ -1,7 +1,7 @@
 /** The Transactions pane (PRD §4): the form above, the list below, with the filter between. */
 import { useRef } from 'preact/hooks';
 import { formatCents } from '@iouinator/core';
-import { useFocusRequest, useRovingFocus, useScrollIntoView } from '@iouinator/ui';
+import { useFocusRequest, useRovingFocus, useScrollIntoView, submitByKey } from '@iouinator/ui';
 import type { AppController } from './controller.ts';
 import { TransactionFields, useTransactionDraft } from './TransactionFields.tsx';
 
@@ -31,6 +31,7 @@ function TransactionForm({ app }: { readonly app: AppController }) {
   return (
     <form
       class="iou-transaction-form"
+      onKeyDown={(e) => submitByKey(e.currentTarget, e)}
       aria-label="New transaction"
       // An error is about this try: moving on to something else (a row, a dialog) drops it.
       onFocusOut={(e) => {

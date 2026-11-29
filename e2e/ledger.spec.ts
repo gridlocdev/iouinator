@@ -338,6 +338,37 @@ test.describe('Commands and shortcuts', () => {
     await expect(page.getByRole('form', { name: 'New transaction' }).getByLabel('Amount')).toBeFocused();
   });
 
+  test('⌘↩ runs the main button from any field, with the same checks as a click', async ({ page }) => {
+    // The new person form: ⌘↩ adds, and plain ↩ still does too.
+    await peoplePane(page).getByRole('textbox', { name: 'Name of a person to add' }).fill('Sam');
+    await peoplePane(page)
+      .getByRole('textbox', { name: 'Name of a person to add' })
+      .press('ControlOrMeta+Enter');
+    await addPeople(page, 'Alex');
+    // The new transaction form, from Amount and from the From picker. An empty For stops it, as on a click.
+    const form = page.getByRole('form', { name: 'New transaction' });
+    await form.getByLabel('Amount').fill('5');
+    await form.getByLabel('Amount').press('ControlOrMeta+Enter');
+    await expect(form.getByLabel('For')).toBeFocused();
+    await expect(form.getByLabel('For')).toHaveAttribute('aria-invalid', 'true');
+    await expect(transactionList(page).getByRole('option')).toHaveCount(0);
+    await form.getByLabel('For').fill('Pizza');
+    await form.getByRole('combobox', { name: 'From' }).press('ControlOrMeta+Enter');
+    await expect(transactionList(page).getByRole('option')).toHaveCount(1);
+    // A dialog that saves on Save: Rename Ledger, from its text field.
+    await runCommand(page, 'Rename Ledger');
+    const rename = page.getByRole('dialog', { name: 'Rename Ledger' });
+    await rename.getByRole('textbox').fill('Trip');
+    await rename.getByRole('textbox').press('ControlOrMeta+Enter');
+    await expect(rename).toBeHidden();
+    await expect(page.locator('.iou-ledger-name')).toContainText('Trip');
+    // A window whose main button is Done: Settings, from a choice.
+    await runCommand(page, 'Settings');
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await settings.getByRole('radio', { name: 'Dark' }).press('ControlOrMeta+Enter');
+    await expect(settings).toBeHidden();
+  });
+
   test('"press a shortcut" names what a key runs, and Escape or Stop always gives the keys back', async ({
     page,
   }) => {

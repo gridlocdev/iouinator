@@ -4,6 +4,8 @@ Every action is in the menu bar, in the **command menu** (**⌘K** on a Mac, **C
 
 Single-letter shortcuts (**P**, **N**, **F**) work when no text field has the keyboard. In a text field they type the letter.
 
+In any window with a main button (**Save**, **Rename**, **Done**), **⌘↩** (**Ctrl+Enter**) runs it from any field, as a click would. The forms for a new person and a new transaction take it too.
+
 In a browser tab, **⌘N** (**Ctrl+N**) belongs to the browser, which opens a new window. Use the command menu there for New Ledger.
 
 ## Ledgers
@@ -17,19 +19,19 @@ In a browser tab, **⌘N** (**Ctrl+N**) belongs to the browser, which opens a ne
 
 ## People
 
-| Action                                 | macOS                  | Windows / Linux        |
-| -------------------------------------- | ---------------------- | ---------------------- |
-| Add a person                           | **P**, type, **↩**     | **P**, type, **Enter** |
-| Show a person's transactions           | click the person       | click the person       |
-| Rename or remove a person              | right-click the person | right-click the person |
-| Open a person's menu from the keyboard | **⇧F10**               | **Shift+F10**          |
+| Action | macOS | Windows / Linux |
+| --- | --- | --- |
+| Add a person | **P**, type, **↩** or **⌘↩** | **P**, type, **Enter** or **Ctrl+Enter** |
+| Show a person's transactions | click the person | click the person |
+| Rename or remove a person | right-click the person | right-click the person |
+| Open a person's menu from the keyboard | **⇧F10** | **Shift+F10** |
 
 ## Transactions
 
 | Action | macOS | Windows / Linux |
 | --- | --- | --- |
 | New transaction: go to the Amount field | **N** | **N** |
-| Add the transaction you typed | **↩** | **Enter** |
+| Add the transaction you typed | **↩**, or **⌘↩** from any field | **Enter**, or **Ctrl+Enter** from any field |
 | Open the From or To list | **Space** or **↓** | **Space** or **Down** |
 | Move through an open From or To list | **⇥** / **⇧⇥** or **↓** / **↑** | **Tab** / **Shift+Tab** or **Down** / **Up** |
 | Pick the name, or close the list without picking | **↩** / **Esc** | **Enter** / **Esc** |

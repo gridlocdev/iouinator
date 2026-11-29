@@ -30,13 +30,20 @@ const GROUP_TITLES: Record<CommandGroup, string> = {
 function extras(mac: boolean): Partial<Record<CommandGroup, ShortcutLine[]>> {
   return {
     Edit: [
-      { title: 'Add the person or transaction you typed', keys: [[mac ? '↩' : 'Enter']] },
+      {
+        title: 'Add the person or transaction you typed',
+        keys: mac ? [['↩'], ['⌘↩']] : [['Enter'], ['Ctrl+Enter']],
+      },
       { title: 'Open a person’s or transaction’s menu', keys: [[mac ? '⇧F10' : 'Shift+F10']] },
     ],
     Help: [
       {
         title: 'Next / previous command in the command menu',
         keys: mac ? [['↓'], ['↑'], ['⇥'], ['⇧⇥']] : [['Down'], ['Up'], ['Tab'], ['Shift+Tab']],
+      },
+      {
+        title: 'Run a window’s main button (Save, Done) from any field',
+        keys: [[mac ? '⌘↩' : 'Ctrl+Enter']],
       },
       { title: 'Close a window or menu', keys: [[mac ? '⎋' : 'Esc']] },
     ],
