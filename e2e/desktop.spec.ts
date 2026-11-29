@@ -1,7 +1,7 @@
 // Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a
 // throwaway profile and records a debt. `just e2e-desktop` builds it first. The throwaway profile matters: the app
 // must never read the owner's settings or window state.
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,6 +123,59 @@ test.describe('Desktop and browser', () => {
           window.getByRole('option', { name: 'Sam owes Alex $12.50 for Pizza' }),
           'the ledger is reopened',
         ).toBeVisible();
+        expect(errors).toEqual([]);
+      } finally {
+        await closeApp(again);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test('a change made just before quitting is there after a restart, and a change on disk is picked up', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
+    const profile = path.join(temp, 'profile');
+    const file = path.join(profile, 'Documents', 'IOUinator', 'Ledger.iou.json');
+    const launch = () =>
+      electron.launch({
+        cwd: DESKTOP,
+        args: ['out/main.js'],
+        env: { ...process.env, IOUINATOR_HEADLESS: '1', IOUINATOR_USER_DATA: profile },
+      });
+    try {
+      const app = await launch();
+      try {
+        const window = await app.firstWindow();
+        await firstStart(window);
+        await addPeople(window, 'Sam');
+      } finally {
+        // Straight away: no waiting for the save a moment after the change.
+        await closeApp(app);
+      }
+
+      const again = await launch();
+      try {
+        const window = await again.firstWindow();
+        const errors = watchErrors(window);
+        await waitForApp(window);
+        // Saved before quitting, or kept as unsaved changes to restore: either way Sam is back.
+        const restore = window.getByRole('button', { name: 'Restore', exact: true });
+        const sam = window.getByRole('button', { name: /^Sam / });
+        await expect(restore.or(sam)).toBeVisible();
+        if (await restore.isVisible()) await restore.click();
+        await expect(sam).toBeVisible();
+        await expect
+          .poll(() => JSON.parse(readFileSync(file, 'utf8')).people.map((p: { name: string }) => p.name), {
+            message: 'the ledger is saved',
+          })
+          .toEqual(['Sam']);
+
+        // Another app adds Kim to the file. With nothing unsaved, coming to the front takes the change.
+        const ledger = JSON.parse(readFileSync(file, 'utf8')) as { people: { id: string; name: string }[] };
+        ledger.people.push({ id: 'outside', name: 'Kim' });
+        writeFileSync(file, JSON.stringify(ledger, null, 2));
+        await window.evaluate(() => dispatchEvent(new Event('focus')));
+        await expect(window.getByRole('button', { name: /^Kim / })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {
         await closeApp(again);

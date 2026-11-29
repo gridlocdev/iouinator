@@ -69,6 +69,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('People', () => {
+  test('P goes to the new person field from anywhere', async ({ page }) => {
+    await addPeople(page, 'Sam');
+    await pressKey(page, 'p');
+    await expect(personField(page)).toBeFocused();
+    await expect(personField(page)).toHaveValue('');
+  });
+
   test('adds people with their balances, refuses a repeated name, renames and removes with Undo', async ({
     page,
   }) => {
@@ -205,6 +212,18 @@ test.describe('Transactions', () => {
 });
 
 test.describe('Who owes whom', () => {
+  test('⇧⌘C copies the diagram as Mermaid text', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await addPeople(page, 'Sam', 'Alex');
+    await addTransaction(page, 'Sam', 'Alex', '10', 'Pizza');
+    await pressKey(page, 'ControlOrMeta+Shift+KeyC');
+    await expect(notice(page)).toContainText('Copied the diagram as Mermaid.');
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text).toMatch(/^flowchart/m);
+    expect(text).toContain('Sam');
+    expect(text).toContain('$10.00');
+  });
+
   test('draws an arrow per debt with its total; an arrow, a person or a Totals row filters the list', async ({
     page,
   }) => {
@@ -265,6 +284,37 @@ test.describe('Undo', () => {
 });
 
 test.describe('Ledger files', () => {
+  test('Delete Ledger moves it to the trash; Open Trash or ⌘Z brings it back with its people', async ({
+    page,
+  }) => {
+    const ledgerButton = (name: string) =>
+      page.getByRole('button', { name: new RegExp(`^Ledger: ${name}\\.`) });
+    await addPeople(page, 'Sam');
+    await runCommand(page, 'New Ledger');
+    await expect(ledgerButton('Ledger 2')).toBeVisible();
+    await addPeople(page, 'Kim');
+    await runCommand(page, 'Delete Ledger');
+    await expect(notice(page)).toContainText('Moved Ledger 2 to the trash.');
+    await expect(ledgerButton('Ledger')).toBeVisible();
+    await expect(person(page, 'Sam')).toBeVisible();
+    // Open Trash lists it, and Restore opens it again.
+    await runCommand(page, 'Open Trash');
+    const trash = page.getByRole('dialog', { name: 'Trash' });
+    await trash.getByRole('button', { name: 'Restore Ledger 2', exact: true }).click();
+    await expect(trash).toBeHidden();
+    await expect(ledgerButton('Ledger 2')).toBeVisible();
+    await expect(person(page, 'Kim')).toBeVisible();
+    // Deleted again, ⌘Z brings it back, and ⇧⌘Z deletes it again.
+    await runCommand(page, 'Delete Ledger');
+    await expect(person(page, 'Sam')).toBeVisible();
+    await pressKey(page, 'ControlOrMeta+KeyZ');
+    await expect(ledgerButton('Ledger 2')).toBeVisible();
+    await expect(person(page, 'Kim')).toBeVisible();
+    await pressKey(page, 'ControlOrMeta+Shift+KeyZ');
+    await expect(ledgerButton('Ledger')).toBeVisible();
+    await expect(person(page, 'Sam')).toBeVisible();
+  });
+
   test('saves the ledger as JSON in the browser and opens it again', async ({ page }) => {
     await addPeople(page, 'Sam', 'Alex');
     await addTransaction(page, 'Sam', 'Alex', '7', 'Lunch');
@@ -288,7 +338,7 @@ test.describe('Ledger files', () => {
     await page.reload();
     await waitForApp(page);
     const chooser = page.waitForEvent('filechooser');
-    await runCommand(page, 'Open Ledger Folder');
+    await pressKey(page, 'ControlOrMeta+KeyO');
     await (await chooser).setFiles(fileURLToPath(new URL('folders/Shared', import.meta.url)));
 
     await expect(page.getByRole('button', { name: /^Ledger: Trip\./ })).toBeVisible();
@@ -361,7 +411,7 @@ test.describe('Commands and shortcuts', () => {
     await rename.getByRole('textbox').fill('Trip');
     await rename.getByRole('textbox').press('ControlOrMeta+Enter');
     await expect(rename).toBeHidden();
-    await expect(page.locator('.iou-ledger-name')).toContainText('Trip');
+    await expect(page.getByRole('button', { name: /^Ledger: Trip\./ })).toBeVisible();
     // A window whose main button is Done: Settings, from a choice.
     await runCommand(page, 'Settings');
     const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -519,7 +569,7 @@ test.describe('Keyboard focus', () => {
 
 test.describe('Settings and appearance', () => {
   test('Settings switches the appearance and the diagram view, and keeps them', async ({ page }) => {
-    await runCommand(page, 'Settings');
+    await pressKey(page, 'ControlOrMeta+Comma');
     const settings = page.getByRole('dialog', { name: 'Settings' });
     await settings.getByRole('radio', { name: 'Dark' }).click();
     await settings.getByRole('radio', { name: 'Flattened' }).click();
@@ -537,7 +587,9 @@ test.describe('Settings and appearance', () => {
   }) => {
     await addPeople(page, 'Sam', 'Alex');
     // The From picker: its chevron keeps the same room on the right as its text has on the left.
-    const picker = page.locator('.iou-picker-button').first();
+    const picker = page
+      .getByRole('form', { name: 'New transaction' })
+      .getByRole('combobox', { name: 'From' });
     const gap = await picker.evaluate((b) => {
       const icon = b.querySelector('.iou-icon')!.getBoundingClientRect();
       return b.getBoundingClientRect().right - icon.right;
