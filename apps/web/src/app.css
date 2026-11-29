@@ -94,8 +94,11 @@ button.iou-ledger-name:hover {
   padding: 0 8px;
   border: 1px solid var(--iou-line-strong);
   border-radius: var(--iou-radius);
-  background: var(--iou-field);
+  background-color: var(--iou-field);
   min-width: 0;
+}
+.iou-app select {
+  padding-right: 30px;
 }
 .iou-app input[aria-invalid='true'] {
   border-color: var(--iou-danger);
@@ -378,7 +381,7 @@ button.iou-ledger-name:hover {
   justify-content: space-between;
   gap: 6px;
   height: 28px;
-  padding: 0 6px 0 8px;
+  padding: 0 10px 0 8px;
   border: 1px solid var(--iou-line-strong);
   border-radius: var(--iou-radius);
   background: var(--iou-field);

@@ -499,3 +499,41 @@ test.describe('Settings and appearance', () => {
     await expect(page.getByRole('radio', { name: 'Flattened' })).toBeChecked();
   });
 });
+
+test.describe('Settings and appearance', () => {
+  test('every control has the app’s look: room right of each chevron, no browser-default select or scrollbar', async ({
+    page,
+  }) => {
+    await addPeople(page, 'Sam', 'Alex');
+    // The From picker: its chevron keeps the same room on the right as its text has on the left.
+    const picker = page.locator('.iou-picker-button').first();
+    const gap = await picker.evaluate((b) => {
+      const icon = b.querySelector('.iou-icon')!.getBoundingClientRect();
+      return b.getBoundingClientRect().right - icon.right;
+    });
+    expect(gap).toBeGreaterThanOrEqual(10);
+    // A native select anywhere in the app: no browser look, the chevron drawn in, and text clear of it.
+    const select = await page.evaluate(() => {
+      const el = document.createElement('select');
+      el.append(new Option('A rather long choice that runs on and on'));
+      el.style.width = '120px';
+      document.querySelector('.iou-app')!.append(el);
+      const s = getComputedStyle(el);
+      const out = {
+        appearance: s.appearance,
+        chevron: s.backgroundImage.includes('svg'),
+        padRight: parseFloat(s.paddingRight),
+        height: el.getBoundingClientRect().height,
+        scrollbar: getComputedStyle(document.querySelector('.iou-transaction-list') ?? document.body)
+          .scrollbarColor,
+      };
+      el.remove();
+      return out;
+    });
+    expect(select.appearance).toBe('none');
+    expect(select.chevron).toBe(true);
+    expect(select.padRight).toBeGreaterThanOrEqual(10 + 14 + 4);
+    expect(select.height).toBe(28);
+    expect(select.scrollbar).not.toBe('auto');
+  });
+});

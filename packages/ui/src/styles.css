@@ -21,6 +21,7 @@
   --iou-line-strong: #c4c4ca;
   --iou-text: #1d1d1f;
   --iou-text-2: #5f6068;
+  --iou-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235f6068' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --iou-text-3: #8e8f97;
   --iou-accent: #1b8648;
   --iou-accent-soft: color-mix(in srgb, var(--iou-accent) 16%, transparent);
@@ -57,6 +58,8 @@
     --iou-line-strong: #48484c;
     --iou-text: #ececee;
     --iou-text-2: #a8a8b0;
+    --iou-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a8a8b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --iou-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a8a8b0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     --iou-text-3: #7c7c85;
     --iou-accent: #3cc27a;
     --iou-accent-soft: color-mix(in srgb, var(--iou-accent) 24%, transparent);
@@ -154,6 +157,57 @@ svg {
 :focus-visible {
   outline: var(--iou-focus-ring);
   outline-offset: 1px;
+}
+/* Native controls, styled once with the tokens so none shows the browser's own look; behaviour stays native. */
+select {
+  appearance: none;
+  height: 28px;
+  padding: 0 30px 0 8px;
+  border: 1px solid var(--iou-line-strong);
+  border-radius: var(--iou-radius);
+  background: var(--iou-field) var(--iou-chevron) no-repeat right 10px center / 14px 14px;
+}
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+progress,
+meter {
+  accent-color: var(--iou-accent);
+}
+input[type='number'] {
+  appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+}
+input[type='file']::file-selector-button {
+  height: 26px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--iou-line-strong);
+  border-radius: var(--iou-radius);
+  background: var(--iou-key);
+  color: inherit;
+  font: inherit;
+}
+textarea {
+  resize: vertical;
+}
+select:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.5;
+}
+/* Panel scrollbars: thin, in the theme's line colour. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--iou-line-strong) transparent;
 }
 kbd {
   display: inline-block;
@@ -363,7 +417,10 @@ kbd {
   padding: 0 6px;
   border: 1px solid var(--iou-line-strong);
   border-radius: var(--iou-radius);
-  background: var(--iou-field);
+  background-color: var(--iou-field);
+}
+.iou-field select {
+  padding-right: 30px;
 }
 .iou-field input[type='checkbox'] {
   justify-self: start;
