@@ -8,7 +8,7 @@
 
 ### Improvements
 
-- **⌘↩ from any field.** In every window with a main button (Save, Rename, Done) and in the new person and new transaction forms, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking that button does, from any field.
+- **⌘↩ from any field.** In every window with a main button (Save, Rename, Done) and in the new person and new transaction forms, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking that button does, from any field. A button that deletes or discards something still needs a click.
 - **Clearer status bar.** On the desktop it says which folder holds your ledgers. Settings is a labelled button, and a notice's action (Undo, Download) is easier to see.
 - **Less to read when you start.** With fewer than two people the transactions pane shows one line, not two, and with two or more a hint says that clicking a person shows only their transactions.
 - **Undo brings back a deleted ledger.** After **Delete Ledger**, **⌘Z** restores it from the trash with all its people and transactions, and **⇧⌘Z** deletes it again.

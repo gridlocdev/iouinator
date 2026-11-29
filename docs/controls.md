@@ -4,7 +4,7 @@ Every action is in the menu bar, in the **command menu** (**⌘K** on a Mac, **C
 
 Single-letter shortcuts (**P**, **N**, **F**) work when no text field has the keyboard. In a text field they type the letter.
 
-In any window with a main button (**Save**, **Rename**, **Done**), **⌘↩** (**Ctrl+Enter**) runs it from any field, as a click would. The forms for a new person and a new transaction take it too.
+In any window with a main button (**Save**, **Rename**, **Done**), **⌘↩** (**Ctrl+Enter**) runs it from any field, as a click would, unless it deletes or discards something: that always takes a click. The forms for a new person and a new transaction take it too.
 
 In a browser tab, **⌘N** (**Ctrl+N**) belongs to the browser, which opens a new window. Use the command menu there for New Ledger.
 
