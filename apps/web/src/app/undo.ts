@@ -30,6 +30,12 @@ export class UndoStack<T> {
     return after;
   }
 
+  /** Leaves `entry` as the only step, to undo or to redo: after a step that opened another ledger. */
+  only(entry: T, side: 'undo' | 'redo'): void {
+    this.#undo = side === 'undo' ? [entry] : [];
+    this.#redo = side === 'redo' ? [entry] : [];
+  }
+
   /** Forgets every step: another ledger was opened. */
   clear(): void {
     this.#undo = [];

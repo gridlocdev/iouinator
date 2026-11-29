@@ -20,7 +20,7 @@ The Diagram pane draws each person as a box and each debt as an arrow from the p
 
 ## Undo
 
-**⌘Z** undoes the last change to the ledger and **⇧⌘Z** redoes it, back through the last 200 changes. Opening another ledger starts afresh.
+**⌘Z** undoes the last change to the ledger and **⇧⌘Z** redoes it, back through the last 200 changes. Opening another ledger starts afresh, except after **Delete Ledger**: then **⌘Z** brings the deleted ledger back from the trash, and **⇧⌘Z** deletes it again.
 
 ## Ledger files
 

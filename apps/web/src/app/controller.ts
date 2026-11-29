@@ -63,6 +63,13 @@ export interface ControllerOptions {
   readonly copy?: (text: string) => Promise<void>;
 }
 
+/** A step in the undo history that changes the ledger files rather than the open ledger: Delete Ledger. */
+export interface FileStep {
+  readonly fileStep: true;
+  undo(): Promise<void>;
+  redo(): Promise<void>;
+}
+
 export class AppController {
   readonly version: string;
   readonly settings: Signal<Settings>;
@@ -111,7 +118,7 @@ export class AppController {
   readonly #storage: SettingsStorage;
   readonly #copy: (text: string) => Promise<void>;
   /** Earlier ledgers, for ⌘Z (PRD §7). */
-  readonly #undo = new UndoStack<Ledger>();
+  readonly #undo = new UndoStack<Ledger | FileStep>();
 
   constructor(options: ControllerOptions) {
     this.version = options.version;
@@ -231,6 +238,11 @@ export class AppController {
     this.#show(ledger);
   }
 
+  /** A change to the ledger files (Delete Ledger), kept for ⌘Z after the ledger it opened. */
+  recordFileStep(step: FileStep): void {
+    this.#undo.push(step);
+  }
+
   canStep(step: 'undo' | 'redo'): boolean {
     return step === 'undo' ? this.#undo.canUndo() : this.#undo.canRedo();
   }
@@ -239,8 +251,24 @@ export class AppController {
     if (this.#refused()) return;
     const ledger = step === 'undo' ? this.#undo.undo(this.ledger.value) : this.#undo.redo(this.ledger.value);
     if (!ledger) return;
+    if ('fileStep' in ledger) return void this.#runFileStep(ledger, step);
     this.#show(ledger);
     this.#announce(step === 'undo' ? 'Undone.' : 'Redone.');
+  }
+
+  /**
+   * Undoes or redoes a file step. Undo opens the ledger it brings back, which forgets the history, so the step
+   * is kept to redo; redo records a new step itself. If it fails the step stays to try again.
+   */
+  async #runFileStep(entry: FileStep, step: 'undo' | 'redo'): Promise<void> {
+    try {
+      await entry[step]();
+      if (step === 'undo') this.#undo.only(entry, 'redo');
+    } catch (e) {
+      console.warn(e);
+      this.#undo.only(entry, step);
+      this.say(`Couldn’t ${step} that: ${e instanceof Error ? e.message : String(e)}`, { tone: 'error' });
+    }
   }
 
   /** Shows `ledger`, keeping the filter and the chosen transaction pointing at things still there. */

@@ -353,8 +353,27 @@ export class OpenLedger {
     await this.#openFirst(left);
     // With none left, a new empty ledger opens, maybe with the same name: say so, or it looks like a wipe.
     const fresh = left.length === 0 ? ' and started a new, empty ledger' : '';
+    const opened = this.#app.ledger.value;
+    // ⌘Z brings it back from the trash, and ⌘⇧Z deletes it again (PRD §7).
+    this.#app.recordFileStep({
+      fileStep: true,
+      undo: async () => {
+        // The empty ledger started in its place goes too, untouched, so the name is free again.
+        if (fresh && this.#app.ledger.value === opened && this.name.value !== null) {
+          await this.library.trash(this.name.value);
+          this.#keep.dropSnapshot(this.#key, this.name.value);
+        }
+        await this.restoreTrashed(trashed);
+      },
+      redo: () => this.trash(),
+    });
+    // The notice's Undo is the same step while nothing else has changed since; after that, a plain restore.
     this.#app.say(`Moved ${name} to the trash${fresh}.`, {
-      action: { label: 'Undo', run: () => void this.restoreTrashed(trashed) },
+      action: {
+        label: 'Undo',
+        run: () =>
+          this.#app.ledger.value === opened ? this.#app.step('undo') : void this.restoreTrashed(trashed),
+      },
     });
   }
 

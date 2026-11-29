@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { classifyFile } from '@iouinator/core';
 import { MemoryFolder, type FileRead, type Folder } from '@iouinator/ui';
 import { OpenLedger } from '../src/index.ts';
@@ -256,6 +256,42 @@ describe('the folder’s ledgers (PRD §8.2)', () => {
     await current.restoreTrashed('Trip');
     expect(current.name.value).toBe('Trip');
     expect(summary(app.ledger.value)).toEqual(['Sam']);
+  });
+
+  it('Delete Ledger is in the undo history: ⌘Z brings it back with its data, ⇧⌘Z deletes it again', async () => {
+    const { app, current, folder } = await startOpenLedger();
+    await current.newLedger();
+    expect(await current.rename('Trip')).toBeNull();
+    people(app, 'Sam');
+    await current.trash();
+    expect(current.name.value).toBe('Ledger');
+    expect(app.canStep('undo')).toBe(true);
+
+    app.step('undo');
+    await vi.waitFor(() => expect(current.name.value).toBe('Trip'));
+    expect(summary(app.ledger.value)).toEqual(['Sam']);
+    expect(app.canStep('undo')).toBe(false);
+    expect(app.canStep('redo')).toBe(true);
+
+    app.step('redo');
+    await vi.waitFor(() => expect(current.name.value).toBe('Ledger'));
+    expect(current.names.value).toEqual(['Ledger']);
+    expect(onDisk(folder, '.iouinator/trash/Trip.iou.json')).toEqual(['Sam']);
+
+    // Again, through the notice's Undo this time.
+    app.notice.value?.action?.run();
+    await vi.waitFor(() => expect(current.name.value).toBe('Trip'));
+    expect(summary(app.ledger.value)).toEqual(['Sam']);
+  });
+
+  it('undoing Delete Ledger on the last ledger takes away the empty one started in its place', async () => {
+    const { app, current } = await startOpenLedger();
+    people(app, 'Sam');
+    await current.trash();
+    app.step('undo');
+    await vi.waitFor(() => expect(summary(app.ledger.value)).toEqual(['Sam']));
+    expect(current.name.value).toBe('Ledger');
+    expect(current.names.value).toEqual(['Ledger']);
   });
 
   it('deleting the last ledger leaves a new one, and says so', async () => {

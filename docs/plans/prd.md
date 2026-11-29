@@ -80,6 +80,7 @@ IOUinator keeps track of who owes whom among a group of people. You list the peo
 ## §7 Undo
 
 - Every change to the ledger (people and transactions) is one undo step: ⌘Z and ⇧⌘Z, up to 200 steps. Opening a ledger clears undo.
+- Delete Ledger is an undo step too, kept after the ledger that opens in its place: ⌘Z brings the deleted ledger back from the trash with its data and opens it, and ⇧⌘Z deletes it again. Undo after other changes to the newly opened ledger undoes those first.
 - Undo while typing in a text field undoes the typing, not the ledger.
 
 ## §8 Ledger files
