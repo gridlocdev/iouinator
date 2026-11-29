@@ -358,9 +358,15 @@ export class OpenLedger {
     this.#app.recordFileStep({
       fileStep: true,
       undo: async () => {
-        // The empty ledger started in its place goes too, untouched, so the name is free again.
-        if (fresh && this.#app.ledger.value === opened && this.name.value !== null) {
-          await this.library.trash(this.name.value);
+        // The empty ledger started in its place holds nothing: delete it, so the name is free again and the
+        // trash doesn't fill with empty ledgers. Only while it is untouched and its file unchanged.
+        if (
+          fresh &&
+          this.#app.ledger.value === opened &&
+          this.name.value !== null &&
+          this.#version !== null
+        ) {
+          await this.library.remove(this.name.value, this.#version);
           this.#keep.dropSnapshot(this.#key, this.name.value);
         }
         await this.restoreTrashed(trashed);

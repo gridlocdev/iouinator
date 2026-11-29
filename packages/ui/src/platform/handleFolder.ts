@@ -91,6 +91,15 @@ export class HandleFolder implements Folder {
     });
   }
 
+  async remove(path: string, expected: string): Promise<void> {
+    const parts = pathParts(path);
+    return this.#locked(async () => {
+      if ((await this.read(path))?.version !== expected)
+        throw new StoreError('conflict', `“${path}” changed somewhere else.`);
+      await (await this.#dir(parts.slice(0, -1)))!.removeEntry(parts.at(-1)!);
+    });
+  }
+
   async move(from: string, to: string): Promise<void> {
     const a = pathParts(from);
     const b = pathParts(to);

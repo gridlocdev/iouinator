@@ -36,6 +36,16 @@ export class MemoryFolder implements Folder {
     });
   }
 
+  async remove(path: string, expected: string): Promise<void> {
+    const key = pathParts(path).join('/');
+    return this.#serial.run(async () => {
+      const now = this.files.get(key);
+      if (now === undefined || (await versionOf(now)) !== expected)
+        throw new StoreError('conflict', `“${path}” changed somewhere else.`);
+      this.files.delete(key);
+    });
+  }
+
   async move(from: string, to: string): Promise<void> {
     const a = pathParts(from).join('/');
     const b = pathParts(to).join('/');

@@ -106,6 +106,11 @@ export class LedgerLibrary {
     return there;
   }
 
+  /** Deletes a ledger for good if its file is still at `version`: only for one that holds nothing. */
+  remove(name: string, version: string): Promise<void> {
+    return this.folder.remove(file(name), version);
+  }
+
   /** The ledgers in the trash, by name. */
   async trashed(): Promise<string[]> {
     return ledgersIn(await this.folder.list(TRASH));

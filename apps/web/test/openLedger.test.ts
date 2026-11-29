@@ -82,6 +82,7 @@ describe('the open ledger (PRD §8.2)', () => {
       list: (d) => inner.list(d),
       read: (p): Promise<FileRead | null> => inner.read(p),
       move: (a, b) => inner.move(a, b),
+      remove: (p, v) => inner.remove(p, v),
       write: async (p, t, v) => {
         running++;
         most = Math.max(most, running);
@@ -107,6 +108,7 @@ describe('failed saves (PRD §8.3)', () => {
       list: (d) => inner.list(d),
       read: (p) => inner.read(p),
       move: (a, b) => inner.move(a, b),
+      remove: (p, v) => inner.remove(p, v),
       write: (p, t, v) => (failures-- > 0 ? Promise.reject(new Error('disk full')) : inner.write(p, t, v)),
     };
     const { app, current, keep } = await startOpenLedger({}, flaky);
@@ -285,13 +287,15 @@ describe('the folder’s ledgers (PRD §8.2)', () => {
   });
 
   it('undoing Delete Ledger on the last ledger takes away the empty one started in its place', async () => {
-    const { app, current } = await startOpenLedger();
+    const { app, current, folder } = await startOpenLedger();
     people(app, 'Sam');
     await current.trash();
     app.step('undo');
     await vi.waitFor(() => expect(summary(app.ledger.value)).toEqual(['Sam']));
     expect(current.name.value).toBe('Ledger');
     expect(current.names.value).toEqual(['Ledger']);
+    // The empty one is deleted, not trashed: the trash is empty again.
+    expect([...disk(folder).keys()]).toEqual(['Ledger.iou.json']);
   });
 
   it('deleting the last ledger leaves a new one, and says so', async () => {

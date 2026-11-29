@@ -52,6 +52,10 @@ export class FileListFolder implements Folder {
     return Promise.reject(new StoreError('readOnly', `Can’t save “${path}”: ${READ_ONLY_REASON}`));
   }
 
+  remove(path: string, _expected: string): Promise<void> {
+    return Promise.reject(new StoreError('readOnly', `Can’t delete “${path}”: ${READ_ONLY_REASON}`));
+  }
+
   move(from: string, _to: string): Promise<void> {
     return Promise.reject(new StoreError('readOnly', `Can’t move “${from}”: ${READ_ONLY_REASON}`));
   }

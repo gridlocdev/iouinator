@@ -22,7 +22,9 @@ folderContract('desktop', () => {
             ? await disk.read(a)
             : op === 'write'
               ? await disk.write(a, b, c)
-              : await disk.move(a, b);
+              : op === 'remove'
+                ? await disk.remove(a, b)
+                : await disk.move(a, b);
       return { ok: true, value: value ?? null };
     } catch (e) {
       return { ok: false, kind: e instanceof StoreError ? e.kind : null, message: String(e) };

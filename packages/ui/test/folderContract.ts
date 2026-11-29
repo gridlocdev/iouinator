@@ -48,6 +48,17 @@ export function folderContract(name: string, make: () => Promise<Folder>): void 
       await expect(folder.move('A.txt', 'C.txt').catch(kind)).resolves.toBe('missing');
     });
 
+    it('deletes a file only at the version it was read at', async () => {
+      const folder = await make();
+      const v = await folder.write('A.txt', 'a\n', null);
+      const changed = await folder.write('A.txt', 'b\n', v);
+      await expect(folder.remove('A.txt', v).catch(kind)).resolves.toBe('conflict');
+      expect((await folder.read('A.txt'))?.text).toBe('b\n');
+      await folder.remove('A.txt', changed);
+      expect(await folder.read('A.txt')).toBeNull();
+      await expect(folder.remove('A.txt', changed).catch(kind)).resolves.toBe('conflict');
+    });
+
     it('refuses paths that leave the folder', async () => {
       const folder = await make();
       await expect(folder.read('../x.txt').catch(kind)).resolves.toBe('name');

@@ -111,6 +111,17 @@ export class NodeFolder {
   }
 
   /** Moves a file to a free name, making its folder. Never replaces a file. */
+  async remove(relative: string, expected: string): Promise<void> {
+    const file = this.resolve(relative);
+    return this.#serial.run(file, () =>
+      this.#locked(file, async () => {
+        if ((await this.read(relative))?.version !== expected)
+          throw new FolderError('conflict', `“${relative}” changed somewhere else.`);
+        await rm(file);
+      }),
+    );
+  }
+
   async move(from: string, to: string): Promise<void> {
     const a = this.resolve(from);
     const b = this.resolve(to);

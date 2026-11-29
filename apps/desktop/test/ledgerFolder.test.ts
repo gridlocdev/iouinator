@@ -72,6 +72,16 @@ describe('the ledger folder on disk (PRD §8.3)', () => {
     await expect(folder.move('A.txt', 'C.txt').catch(kind)).resolves.toBe('missing');
   });
 
+  it('deletes a file only at the version it was read at', async () => {
+    const folder = new NodeFolder(root);
+    const v = await folder.write('A.txt', 'a\n', null);
+    const changed = await folder.write('A.txt', 'b\n', v);
+    await expect(folder.remove('A.txt', v).catch(kind)).resolves.toBe('conflict');
+    await folder.remove('A.txt', changed);
+    expect(readdirSync(root)).toEqual([]);
+    await expect(folder.remove('A.txt', changed).catch(kind)).resolves.toBe('conflict');
+  });
+
   it('refuses paths that leave the folder', async () => {
     const folder = new NodeFolder(root);
     await expect(folder.read('../x.txt').catch(kind)).resolves.toBe('name');
@@ -91,7 +101,7 @@ describe('folder calls from the page', () => {
     });
     expect(await folderCall(folder, 'move', ['Ledger.txt', 'T.txt'])).toEqual({ ok: true, value: null });
     expect(await folderCall(folder, 'read', [42])).toMatchObject({ ok: false, kind: 'name' });
-    expect(await folderCall(folder, 'remove', [])).toMatchObject({ ok: false, kind: null });
+    expect(await folderCall(folder, 'erase', [])).toMatchObject({ ok: false, kind: null });
     expect(await folderCall(null, 'list', [''])).toMatchObject({ ok: false, kind: null });
   });
 });

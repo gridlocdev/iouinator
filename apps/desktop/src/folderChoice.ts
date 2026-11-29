@@ -60,7 +60,7 @@ const str = (v: unknown): string => {
   return v;
 };
 
-/** Runs one folder call from the page: `list`, `read`, `write` or `move`, with its arguments. */
+/** Runs one folder call from the page: `list`, `read`, `write`, `move` or `remove`, with its arguments. */
 export async function folderCall(
   folder: NodeFolder | null,
   op: unknown,
@@ -76,6 +76,7 @@ export async function folderCall(
       const expected = a[2] === null ? null : str(a[2]);
       value = await folder.write(str(a[0]), str(a[1]), expected);
     } else if (op === 'move') value = await folder.move(str(a[0]), str(a[1]));
+    else if (op === 'remove') value = await folder.remove(str(a[0]), str(a[1]));
     else throw new Error(`Unknown folder call ${String(op)}.`);
     return { ok: true, value: value ?? null };
   } catch (e) {

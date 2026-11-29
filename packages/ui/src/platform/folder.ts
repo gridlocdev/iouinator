@@ -49,6 +49,11 @@ export interface Folder {
   write(path: string, text: string, expected: string | null): Promise<string>;
   /** Moves a file, making `to`'s folders. Throws `exists` when `to` is taken, `missing` when `from` is gone. */
   move(from: string, to: string): Promise<void>;
+  /**
+   * Deletes a file for good if its version is still `expected`; otherwise throws a `conflict` StoreError and
+   * deletes nothing. Only for a file that holds nothing worth keeping: everything else goes to the trash.
+   */
+  remove(path: string, expected: string): Promise<void>;
 }
 
 const HEX = (bytes: ArrayBuffer) =>

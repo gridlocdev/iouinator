@@ -39,6 +39,10 @@ export class NativeFolder implements Folder {
     return (await this.#run('write', [path, text, expected])) as string;
   }
 
+  async remove(path: string, expected: string): Promise<void> {
+    await this.#run('remove', [path, expected]);
+  }
+
   async move(from: string, to: string): Promise<void> {
     await this.#run('move', [from, to]);
   }
