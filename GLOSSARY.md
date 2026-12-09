@@ -42,7 +42,7 @@ IOUinator keeps track of who owes whom. These are the words it uses for its own 
 
 **Ledger file**: A JSON file, `<name>.iou.json`, holding one **ledger**. _Avoid_: document, save file
 
-**Ledger folder**: The folder that holds the **ledger files**: Documents/IOUinator or one you choose on desktop, or the browser's own storage. _Avoid_: library, workspace
+**Ledger folder**: The folder that holds the **ledger files**: iCloud Drive/IOUinator (Documents/IOUinator without iCloud Drive) or one you choose on desktop, or the browser's own storage. _Avoid_: library, workspace
 
 **Read-only folder**: A **ledger folder** that Firefox or Safari opened with the file input: its **ledgers** can be read and exported but not changed. _Avoid_: locked, view-only
 

@@ -48,6 +48,8 @@ export interface FolderInfo {
   readonly folder: string | null;
   readonly missing: boolean;
   readonly defaultFolder: string;
+  /** Where the default folder is, as the page names it: "iCloud Drive" or "Documents". */
+  readonly defaultLabel: string;
 }
 
 /** A folder call's answer. Errors are values, since Electron rewrites the message of a thrown one. */

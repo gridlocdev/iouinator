@@ -17,9 +17,9 @@ import {
   session,
   shell,
 } from 'electron';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Channels } from './bridge.ts';
@@ -35,6 +35,7 @@ import {
   allowPermission,
   appRequestFile,
   dataPaths,
+  defaultParent,
   HEADLESS_PREFIX,
   isAppUrl,
   isHeadless,
@@ -74,8 +75,18 @@ if (paths.userData) app.setPath('userData', paths.userData);
 const windowFile = path.join(app.getPath('userData'), 'window-state.json');
 const folderFile = path.join(app.getPath('userData'), 'folder.json');
 const updatesFile = path.join(app.getPath('userData'), 'updates.json');
-// A check's Documents folder is inside its own profile, so "Use Documents/IOUinator" never touches the owner's.
+// A check's Documents folder is inside its own profile, and it skips iCloud Drive, so "Use …/IOUinator" never
+// touches the owner's files.
 if (paths.userData) app.setPath('documents', path.join(paths.userData, 'Documents'));
+/** The default ledger folder's parent (PRD §8.2): iCloud Drive's root on a Mac that has it, otherwise Documents. */
+const ledgerParent = () =>
+  defaultParent({
+    platform: process.platform,
+    home: homedir(),
+    documents: app.getPath('documents'),
+    overridden: paths.userData !== null,
+    exists: existsSync,
+  });
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -219,14 +230,14 @@ async function useFolder(dir: string): Promise<string> {
 }
 
 function registerFolderIpc(): void {
-  const defaultFolder = () => path.join(app.getPath('documents'), 'IOUinator');
+  const defaultFolder = () => path.join(ledgerParent().folder, 'IOUinator');
   const refuse = () => Promise.reject(new Error('Not our page.'));
   ipcMain.handle(Channels.folderInfo, async (e): Promise<FolderInfo> => {
     if (!trusted(e)) return refuse();
     const folder = await loadFolderChoice(folderFile);
     const missing = folder !== null && !(await folderExists(folder));
     ledgerFolder = folder && !missing ? new NodeFolder(folder) : null;
-    return { folder, missing, defaultFolder: defaultFolder() };
+    return { folder, missing, defaultFolder: defaultFolder(), defaultLabel: ledgerParent().label };
   });
   ipcMain.handle(Channels.useDefaultFolder, (e) => (trusted(e) ? useFolder(defaultFolder()) : refuse()));
   ipcMain.handle(Channels.chooseFolder, async (e): Promise<string | null> => {
@@ -254,7 +265,7 @@ function registerFolderIpc(): void {
     }
     const picked = await dialog.showSaveDialog(win, {
       title: 'Export Ledger',
-      defaultPath: path.join(app.getPath('documents'), `${name}.iou.json`),
+      defaultPath: path.join(ledgerParent().folder, `${name}.iou.json`),
       filters: [{ name: 'IOUinator Ledger', extensions: ['json'] }],
     });
     if (picked.canceled || !picked.filePath) return false;

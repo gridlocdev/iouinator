@@ -33,6 +33,31 @@ export function dataPaths(env: NodeJS.ProcessEnv, headless = false, makeTemp?: (
   return { userData: null, temporary: false };
 }
 
+/** Where the default ledger folder goes (PRD §8.2): its parent folder and the name the page shows for it. */
+export interface DefaultParent {
+  readonly folder: string;
+  readonly label: 'iCloud Drive' | 'Documents';
+}
+
+/**
+ * The parent of the default ledger folder (PRD §8.2): the root of iCloud Drive on a Mac that has it turned on
+ * (Finder's iCloud Drive/IOUinator), otherwise Documents. A check that moved the app's files (`overridden`) always
+ * gets its own Documents folder inside its profile, so it never reaches the owner's iCloud Drive.
+ */
+export function defaultParent(options: {
+  readonly platform: NodeJS.Platform;
+  readonly home: string;
+  readonly documents: string;
+  readonly overridden: boolean;
+  readonly exists: (folder: string) => boolean;
+}): DefaultParent {
+  const { platform, home, documents, overridden, exists } = options;
+  const documentsParent: DefaultParent = { folder: documents, label: 'Documents' };
+  if (overridden || platform !== 'darwin') return documentsParent;
+  const iCloud = path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+  return exists(iCloud) ? { folder: iCloud, label: 'iCloud Drive' } : documentsParent;
+}
+
 /** Only our own page may use the bridge or be navigated to. */
 export function isAppUrl(url: string | undefined | null): boolean {
   return typeof url === 'string' && url.startsWith('app://iouinator/');

@@ -27,7 +27,7 @@ async function closeApp(app: ElectronApplication): Promise<void> {
   await expect.poll(() => alive(pid), { message: 'no Electron process is left running' }).toBe(false);
 }
 
-/** A first start on a fresh profile asks where to keep ledgers: take Documents/IOUinator (inside the profile). */
+/** A first start on a fresh profile asks where to keep ledgers: take Documents/IOUinator inside the profile (a check never uses iCloud Drive). */
 async function firstStart(window: Page): Promise<void> {
   const question = window.getByRole('dialog', { name: 'Where should IOUinator keep ledgers?' });
   await question.getByRole('button', { name: 'Use Documents/IOUinator' }).click();

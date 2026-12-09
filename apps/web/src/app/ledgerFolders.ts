@@ -54,7 +54,7 @@ export interface FolderPlatform {
    * it closes), so the open ledger is set aside until the pick ends.
    */
   readonly pickMovesFolder: boolean;
-  /** The folder dialog's first answer: Documents/IOUinator, or the browser's own storage. */
+  /** The folder dialog's first answer: iCloud Drive/IOUinator or Documents/IOUinator, or the browser's own storage. */
   readonly defaultTitle: string;
   /** `remember`: the browser forgets a folder it picked, so the next visit starts in its own storage too. */
   useDefault(remember: boolean): Promise<OpenedFolder>;
@@ -194,9 +194,12 @@ export function desktopPlatform(native: IOUinatorNative): FolderPlatform {
     folder: new NativeFolder((op, args) => native.folder(op, args), baseName(path)),
     key: path,
   });
+  // Where the default folder is ("iCloud Drive" or "Documents"), learned at start, before the question is asked.
+  let defaultLabel = 'Documents';
   return {
     async first() {
       const info = await native.folderInfo();
+      defaultLabel = info.defaultLabel;
       if (info.folder === null) return { kind: 'first' };
       return info.missing ? { kind: 'missing', folder: info.folder } : opened(info.folder);
     },
@@ -206,7 +209,9 @@ export function desktopPlatform(native: IOUinatorNative): FolderPlatform {
       const path = await native.chooseFolder();
       return path === null ? null : opened(path);
     },
-    defaultTitle: 'Use Documents/IOUinator',
+    get defaultTitle() {
+      return `Use ${defaultLabel}/IOUinator`;
+    },
     async useDefault() {
       return opened(await native.useDefaultFolder());
     },

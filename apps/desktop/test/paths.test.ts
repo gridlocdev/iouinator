@@ -7,6 +7,7 @@ import {
   appFile,
   appRequestFile,
   dataPaths,
+  defaultParent,
   HEADLESS_PREFIX,
   isAppUrl,
   isHeadless,
@@ -102,5 +103,47 @@ describe('removeStaleHeadlessProfiles', () => {
 
   it('does nothing when the folder can’t be read', () => {
     expect(removeStaleHeadlessProfiles(path.join(tmpdir(), 'iouinator-no-such-folder'))).toEqual([]);
+  });
+});
+
+describe('defaultParent (PRD §8.2)', () => {
+  const home = '/Users/x';
+  const documents = '/Users/x/Documents';
+  const iCloud = path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+  const base = { home, documents, overridden: false };
+
+  it('uses the root of iCloud Drive on a Mac that has it', () => {
+    const seen: string[] = [];
+    const exists = (folder: string) => (seen.push(folder), true);
+    expect(defaultParent({ ...base, platform: 'darwin', exists })).toEqual({
+      folder: iCloud,
+      label: 'iCloud Drive',
+    });
+    expect(seen).toEqual([iCloud]);
+  });
+
+  it('falls back to Documents on a Mac with iCloud Drive off', () => {
+    expect(defaultParent({ ...base, platform: 'darwin', exists: () => false })).toEqual({
+      folder: documents,
+      label: 'Documents',
+    });
+  });
+
+  it('uses Documents on Linux and Windows without looking for iCloud Drive', () => {
+    const exists = () => {
+      throw new Error('looked for iCloud Drive');
+    };
+    for (const platform of ['linux', 'win32'] as const)
+      expect(defaultParent({ ...base, platform, exists })).toEqual({ folder: documents, label: 'Documents' });
+  });
+
+  it("never reaches the owner's iCloud Drive in a check that moved the app's files", () => {
+    const exists = () => {
+      throw new Error('looked for iCloud Drive');
+    };
+    const checkDocuments = '/tmp/check/Documents';
+    expect(
+      defaultParent({ ...base, documents: checkDocuments, overridden: true, platform: 'darwin', exists }),
+    ).toEqual({ folder: checkDocuments, label: 'Documents' });
   });
 });

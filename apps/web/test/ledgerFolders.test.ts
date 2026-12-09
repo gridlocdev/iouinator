@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryFolder, READ_ONLY_REASON } from '@iouinator/ui';
-import { filesFolder } from '../src/index.ts';
+import { desktopPlatform, filesFolder } from '../src/index.ts';
 import { ledgerFile, makeFolderApp, people, summary } from './helpers.ts';
 
 const SAM = ledgerFile({ people: [{ id: 'p1', name: 'Sam' }] });
@@ -174,5 +174,21 @@ describe('a folder Firefox or Safari opened, read-only (PRD §8.2)', () => {
       kind: 'failed',
       message: 'None of the ledgers in Shared could be opened.',
     });
+  });
+});
+
+describe('the desktop folder question (PRD §8.2)', () => {
+  const native = (defaultLabel: string) =>
+    ({
+      folderInfo: () =>
+        Promise.resolve({ folder: null, missing: false, defaultFolder: '/x/IOUinator', defaultLabel }),
+    }) as unknown as Parameters<typeof desktopPlatform>[0];
+
+  it('names the default folder where the desktop app puts it', async () => {
+    for (const label of ['iCloud Drive', 'Documents']) {
+      const platform = desktopPlatform(native(label));
+      expect(await platform.first()).toEqual({ kind: 'first' });
+      expect(platform.defaultTitle).toBe(`Use ${label}/IOUinator`);
+    }
   });
 });

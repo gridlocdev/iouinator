@@ -18,8 +18,13 @@ export interface IOUinatorNative {
   /** A menu bar item was chosen. */
   onCommand(fn: (id: string) => void): void;
   /** The remembered ledger folder, whether it is there, and the default one (PRD §8.2). */
-  folderInfo(): Promise<{ folder: string | null; missing: boolean; defaultFolder: string }>;
-  /** Makes Documents/IOUinator the ledger folder, creating it. */
+  folderInfo(): Promise<{
+    folder: string | null;
+    missing: boolean;
+    defaultFolder: string;
+    defaultLabel: string;
+  }>;
+  /** Makes the default folder (iCloud Drive/IOUinator, or Documents/IOUinator) the ledger folder, creating it. */
   useDefaultFolder(): Promise<string>;
   /** Asks the user for a ledger folder; null when they cancel. */
   chooseFolder(): Promise<string | null>;
