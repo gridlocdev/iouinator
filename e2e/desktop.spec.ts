@@ -411,6 +411,22 @@ test.describe('Desktop and browser', () => {
     });
   }
 
+  // Only the Mac’s web view can be asked to end its process.
+  if (process.platform === 'darwin')
+    test('the page comes back when its process ends', async () => {
+      launch();
+      await firstStart();
+      await app.request('eval', 'globalThis.before = true');
+      await app.request('crash');
+      // A page that is gone doesn't answer, so each question has a time limit.
+      const back = () =>
+        Promise.race([
+          app.request('eval', "!('before' in globalThis) && document.querySelector('button') !== null"),
+          new Promise((resolve) => setTimeout(() => resolve('no answer'), 300)),
+        ]);
+      await expect.poll(back).toBe(true);
+    });
+
   test('a check that dies leaves no app behind', async () => {
     launch();
     await firstStart();
