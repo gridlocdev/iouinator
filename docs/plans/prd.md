@@ -1,6 +1,6 @@
 # IOUinator — product requirements
 
-IOUinator keeps track of who owes whom among a group of people. You list the people, record each debt with an amount in dollars and a description, and a diagram shows the totals between them. A flattened view cancels debts that go round in a loop. It runs as a desktop app (Electron) and in the browser, on the same engine. Code cites this document as `PRD §n`.
+IOUinator keeps track of who owes whom among a group of people. You list the people, record each debt with an amount in dollars and a description, and a diagram shows the totals between them. A flattened view cancels debts that go round in a loop. It runs as a desktop app (Tauri) and in the browser, on the same engine. Code cites this document as `PRD §n`.
 
 ## §1 Goals
 
@@ -170,7 +170,7 @@ In the browser, a change in one tab reaches the other open tabs at once.
 
 ## §12 Desktop
 
-- Electron, with the web build inside. Native menu bar from the command catalog. One window. Closing the window quits on every platform.
+- Tauri, with the web build inside, shown by the system's web view (WebKit on macOS and Linux, WebView2 on Windows). On its first start it takes over what the Electron versions (1.1.0 and earlier) kept. Native menu bar from the command catalog. One window. Closing the window quits on every platform.
 - On macOS the window has no title bar: the traffic lights sit in the app's own top bar, which drags the window. Windows and Linux keep their own frame and menu bar.
 - `IOUINATOR_HEADLESS=1` runs with no visible window, for checks.
 - Updates: the app checks GitHub releases on start (once a day at most) and says "IOUinator X.Y is available." with **Download** in the status bar; nothing installs on its own.

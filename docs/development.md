@@ -1,6 +1,6 @@
 # Development
 
-IOUinator is a TypeScript pnpm workspace. One Preact build runs in the browser and inside the Electron app. [Architecture](architecture.md) explains the layout, and the [product requirements](plans/prd.md) say exactly how everything behaves.
+IOUinator is a TypeScript pnpm workspace. One Preact build runs in the browser and inside the desktop app, a small Rust program around the system's web view ([Tauri](https://tauri.app)). [Architecture](architecture.md) explains the layout, and the [product requirements](plans/prd.md) say exactly how everything behaves.
 
 ## Getting set up
 
@@ -10,6 +10,8 @@ You need Node 22.18 or later, pnpm (through corepack) and [just](https://github.
 just setup   # corepack enable, then pnpm install
 ```
 
+The desktop app also needs [Rust](https://rustup.rs) 1.94 or newer and [what Tauri needs on your system](https://tauri.app/start/prerequisites/).
+
 ### Running it
 
 | Recipe | What it runs |
@@ -17,7 +19,7 @@ just setup   # corepack enable, then pnpm install
 | `just run-web` | The web client on http://localhost:5173 with hot reload |
 | `just preview-web` | The built web client as a static site |
 | `just run-desktop` | The desktop app (builds the web client first) |
-| `just run-desktop-headless` | The desktop app with `--headless`: no window, Dock icon, sound or dialog, on `./.headless-data`, with DevTools on port 9338 (for automated checks) |
+| `just run-desktop-headless` | The desktop app with `--headless`: no window, Dock icon, sound or dialog, on `./.headless-data`, answering requests on stdin (for automated checks) |
 
 To try the desktop app on a throwaway profile, set `IOUINATOR_USER_DATA` to another folder:
 
@@ -28,13 +30,13 @@ IOUINATOR_USER_DATA=/tmp/iouinator-try just run-desktop
 ## Checking your work
 
 ```bash
-just check        # everything CI runs: format, lint, typecheck, tests, build
+just check        # everything CI runs: format, lint, typecheck, tests, build, the Rust code
 just test         # the tests once (pass a file or -t "name" to narrow them)
 just test-watch   # the tests in watch mode
 just check-arch   # the architecture rules only
 just fuzz         # random ledgers flattened and checked on 500 seeds (FUZZ_SEED=<n> repeats one)
 just e2e          # browser scenarios against the built web client
-just e2e-webkit   # the same scenarios on WebKit, Safari's engine
+just e2e-webkit   # the same scenarios on WebKit, the engine of Safari and of the desktop app on macOS and Linux
 just e2e-desktop  # the desktop app, headless, on a throwaway profile
 ```
 
@@ -52,11 +54,11 @@ just icons  # icon.icns (macOS), icon.ico (Windows) and icon.png in apps/desktop
 
 ```bash
 just package-desktop      # .dmg and .zip on macOS, .exe on Windows, AppImage on Linux, in apps/desktop/release
-just package-desktop-dir  # an unpacked app only, faster
+just package-desktop-dir  # macOS: the .app only, faster
 just install-desktop      # macOS: package and copy to /Applications; the old copy goes to the Trash. If IOUinator is running, it asks to quit it and reopens it afterwards
 ```
 
-Packaging flips Electron's fuses before signing (`electronFuses` in `apps/desktop/electron-builder.yml`): the packaged app can't be run as plain Node (`ELECTRON_RUN_AS_NODE`), ignores `NODE_OPTIONS` and `--inspect`, doesn't give `file://` pages extra rights, and loads its code only from `app.asar`, which it checks against the hash recorded when it was packaged. Check them with `npx @electron/fuses read --app apps/desktop/release/mac-arm64/IOUinator.app`.
+The release build has no DevTools, and the channel the checks use (`checks.rs`) is compiled into debug builds only.
 
 The macOS app gets an ad-hoc signature and isn't notarized, so the first start needs **Open Anyway** in System Settings → Privacy & Security.
 

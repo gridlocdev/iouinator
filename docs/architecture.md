@@ -1,6 +1,6 @@
 # Architecture
 
-IOUinator is one TypeScript code base with two hosts. The browser and the Electron app run the same UI on the same engine.
+IOUinator is one TypeScript code base with two hosts. The browser and the desktop app run the same UI on the same engine.
 
 ```
      ┌──────────────── apps/web (Preact + signals, one Vite build) ────────────────┐
@@ -53,10 +53,18 @@ IOUinator is one TypeScript code base with two hosts. The browser and the Electr
 
 ## Desktop (`apps/desktop`)
 
-The Electron main process loads the built web client from `app://iouinator/` in a sandboxed renderer with context isolation. It serves no other app:// host, keeps every frame on those pages, and grants the page one permission, writing to the clipboard. The preload script exposes `iouinatorNative`: the version, the menu bar and menu commands, the ledger folder (`ledgerFolder.ts`: atomic writes and a lock file, inside the folder the user chose in `folderChoice.ts`), exporting a ledger, and the update check (`updates.ts`). The main process keeps the window's place and size (`windowState.ts`, saved atomically). For automated checks, `--headless` (or `IOUINATOR_HEADLESS=1`) renders offscreen and muted, with no window or Dock icon, on a fresh profile in the system's temporary folder unless `IOUINATOR_USER_DATA` names one. It puts nothing on the screen: the right-click menu, folder dialogs and links to open are recorded in `globalThis.iouinatorHeadless` instead, and an uncaught exception or unhandled promise rejection in the main process is written to stderr and exits the app with code 1 rather than showing Electron's error dialog (`crashGuard.ts`). `headlessStart.ts` sets this up as the first import of `main.ts`, before any other module runs.
+The desktop app is a small Rust program ([Tauri](https://tauri.app)) that shows the built web client in the system's web view: WebKit on macOS and Linux, WebView2 on Windows. The web client is compiled into it, and the page can't leave it; links open in the browser. The code is in `apps/desktop/src-tauri/src`:
+
+- `bridge.js` runs in the page before its own scripts and exposes `iouinatorNative`: the version, the menu bar and menu commands, the ledger folder, exporting a ledger, and the update check. The page has no Tauri capabilities, so the commands in `main.rs` behind this bridge are all it can reach. The bridge also makes the top bar drag the window, where styles mark it with `--app-region`.
+- `ledger_folder.rs` reads and writes the ledger folder: atomic writes, a lock file, and a version check before anything is replaced, moved or deleted. Every path stays inside the folder the user chose, which `folder_choice.rs` remembers.
+- `window.rs` and `window_state.rs` make the window and keep its place, size and zoom (saved atomically). `menu.rs` builds the menu bar the page sends. `updates.rs` asks GitHub for the newest release.
+- `electron_import.rs` takes over the settings and unsaved work that earlier versions kept in Chromium's storage, once.
+- Closing the window asks the page to keep a snapshot of unsaved work and lets a save under way finish; so does Quit from the Dock on macOS.
+
+For automated checks, `--headless` (or `IOUINATOR_HEADLESS=1`) runs with no window or Dock icon, on a fresh profile in the system's temporary folder unless `IOUINATOR_USER_DATA` names one. It puts nothing on the screen: dialogs, right-click menus and links to open are recorded instead, and a panic is written to stderr and exits the app with code 1. In a debug build such a run also answers requests on stdin (`checks.rs`): scripts for the page, menu clicks, mouse clicks, the window's state and pictures of the page. `e2e/desktopApp.ts` drives it, because Playwright can't attach to the system's web view. A hidden window draws no animation frames, so the page gets them from a timer there.
 
 ## Tests
 
 - Unit tests sit in each package's `test/` folder and run with Vitest. `packages/core/test/debts.test.ts` flattens random ledgers and checks that every balance is kept, no loop is left and only people who transacted are linked. `packages/ui/test/folderContract.ts` runs the same checks against every `Folder` adapter.
 - `test/architecture.test.ts` checks the layering rules, and `test/features.test.ts` checks that every section of `docs/features.md` has a scenario.
-- `e2e/` holds Playwright scenarios against the built web client and a headless desktop smoke test.
+- `e2e/` holds Playwright scenarios against the built web client, in Chromium and WebKit, and checks of the headless desktop app.

@@ -1,4 +1,4 @@
-/** What the desktop app's preload script puts on `window.iouinatorNative` (PRD §12). */
+/** What the desktop app (src-tauri/src/bridge.js) puts on `window.iouinatorNative` (PRD §12). */
 import type { NativeMenuItem, NativeReply } from '@iouinator/ui';
 
 /** A newer published release: its version and its page. */
@@ -28,7 +28,7 @@ export interface IOUinatorNative {
   useDefaultFolder(): Promise<string>;
   /** Asks the user for a ledger folder; null when they cancel. */
   chooseFolder(): Promise<string | null>;
-  /** One call in the ledger folder: `list`, `read`, `write` or `move`. */
+  /** One call in the ledger folder: `list`, `read`, `write`, `move` or `remove`. */
   folder(op: string, args: readonly unknown[]): Promise<NativeReply>;
   /** Asks where to save a copy of the ledger and writes it; false when the user cancels. */
   exportLedger(name: string, text: string): Promise<boolean>;

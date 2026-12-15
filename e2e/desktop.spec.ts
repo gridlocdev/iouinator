@@ -1,298 +1,420 @@
-// Desktop smoke test: the built Electron app starts headless (no window, Dock icon or system dialog) on a
-// throwaway profile and records a debt. `just e2e-desktop` builds it first. The throwaway profile matters: the app
-// must never read the owner's settings or window state.
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+// Desktop checks: the built app starts headless (no window, Dock icon or system dialog) on a throwaway profile and
+// records debts. `just e2e-desktop` builds it first. The throwaway profile matters: the app must never read the
+// owner's ledgers, settings or window state. What the page itself does is covered by the `webkit` and `web` projects.
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
-import { addPeople, addTransaction, expect, personField, test, waitForApp, watchErrors } from './fixtures.ts';
+import { DesktopApp, forgetStorage } from './desktopApp.ts';
+import { expect, test } from './fixtures.ts';
 
-const DESKTOP = fileURLToPath(new URL('../apps/desktop', import.meta.url));
+const OLD_PROFILE = fileURLToPath(new URL('./fixtures/electron-profile', import.meta.url));
+const MAC = process.platform === 'darwin';
+const PERSON_FIELD = '[aria-label="Name of a person to add"]';
 
-/** True while the process is still running. */
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Closes the app and checks that its main process is gone (Electron's helpers exit with it). */
-async function closeApp(app: ElectronApplication): Promise<void> {
-  const pid = app.process().pid!;
-  await app.close();
-  await expect.poll(() => alive(pid), { message: 'no Electron process is left running' }).toBe(false);
-}
-
-/** A first start on a fresh profile asks where to keep ledgers: take Documents/IOUinator inside the profile (a check never uses iCloud Drive). */
-async function firstStart(window: Page): Promise<void> {
-  const question = window.getByRole('dialog', { name: 'Where should IOUinator keep ledgers?' });
-  await question.getByRole('button', { name: 'Use Documents/IOUinator' }).click();
-  await expect(question).toBeHidden();
-  await waitForApp(window);
+interface SavedLedger {
+  people: { id: string; name: string }[];
+  transactions: { cents: number; description: string }[];
 }
 
 test.describe('Desktop and browser', () => {
-  test('the desktop app starts headless, records a debt, keeps its settings and grants nothing but the clipboard', async () => {
-    // realpath: macOS's temp folder is behind a symlink, and the app may report the real path.
-    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
-    const profile = path.join(temp, 'profile');
-    const launch = () =>
-      electron.launch({
-        cwd: DESKTOP,
-        // The main script by name (the built one package.json points at), so nothing else is read as an argument.
-        args: ['out/main.js'],
-        env: { ...process.env, IOUINATOR_HEADLESS: '1', IOUINATOR_USER_DATA: profile },
-      });
-    try {
-      const app = await launch();
-      try {
-        expect(await app.evaluate(({ app }) => app.getPath('userData')), 'the throwaway profile').toBe(
-          profile,
-        );
-        const window = await app.firstWindow();
-        const errors = watchErrors(window);
-        await firstStart(window);
-        // The status bar names the folder the ledgers are in.
-        await expect(window.locator('.iou-status')).toContainText('Ledgers in IOUinator');
-        if (process.platform === 'darwin') {
-          // No title bar: the page's top row drags the window, and the buttons in it still click.
-          const chrome = await window.evaluate(() => {
-            const region = (selector: string) =>
-              getComputedStyle(document.querySelector(selector)!).getPropertyValue('-webkit-app-region');
-            return {
-              unified: document.documentElement.classList.contains('iou-unified'),
-              top: region('.iou-top'),
-              button: region('.iou-top button'),
-            };
-          });
-          expect(chrome).toMatchObject({ unified: true, top: 'drag', button: 'no-drag' });
-        }
-        await addPeople(window, 'Sam', 'Alex');
-        await addTransaction(window, 'Sam', 'Alex', '12.50', 'Pizza');
-        // The one ledger, `Ledger.iou.json`, saved as JSON.
-        const file = path.join(profile, 'Documents', 'IOUinator', 'Ledger.iou.json');
-        const saved = () => {
-          try {
-            return JSON.parse(readFileSync(file, 'utf8')) as { transactions: { cents: number }[] };
-          } catch {
-            return null;
-          }
-        };
-        await expect
-          .poll(() => saved()?.transactions.map((t) => t.cents), { message: 'the ledger is saved' })
-          .toEqual([1250]);
-        // The page may write to the clipboard (Copy Result) and nothing else.
-        const permission = (name: string) =>
-          window.evaluate(
-            async (n) => (await navigator.permissions.query({ name: n as PermissionName })).state,
-            name,
-          );
-        expect(await permission('clipboard-write')).toBe('granted');
-        expect(await permission('geolocation')).toBe('denied');
-        expect(await permission('notifications')).toBe('denied');
-        // Flatten Debts from the menu bar: the page follows, and the menu keeps the tick.
-        const flattenChecked = () =>
-          app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('view.flatten')?.checked);
-        await expect.poll(flattenChecked).toBe(false);
-        await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('view.flatten')?.click());
-        await expect(window.getByRole('radio', { name: 'Flattened' })).toBeChecked();
-        await expect.poll(flattenChecked).toBe(true);
-        expect(
-          await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible())),
-          'no window shows on the screen',
-        ).toBe(false);
-        expect(errors).toEqual([]);
-      } finally {
-        await closeApp(app);
-      }
+  let temp: string;
+  let app: DesktopApp;
 
-      const again = await launch();
-      try {
-        const window = await again.firstWindow();
-        const errors = watchErrors(window);
-        await waitForApp(window);
-        await expect(
-          window.getByRole('radio', { name: 'Flattened' }),
-          'the view is remembered',
-        ).toBeChecked();
-        await expect(
-          window.getByRole('option', { name: 'Sam owes Alex $12.50 for Pizza' }),
-          'the ledger is reopened',
-        ).toBeVisible();
-        expect(errors).toEqual([]);
-      } finally {
-        await closeApp(again);
-      }
-    } finally {
-      rmSync(temp, { recursive: true, force: true });
+  const profile = () => path.join(temp, 'profile');
+  const ledgers = () => path.join(profile(), 'Documents', 'IOUinator');
+  const ledgerFile = () => path.join(ledgers(), 'Ledger.iou.json');
+
+  /** Starts the app headless on the test's own profile. */
+  function launch(extra: NodeJS.ProcessEnv = {}, args: readonly string[] = []): DesktopApp {
+    app = new DesktopApp(
+      { ...process.env, IOUINATOR_HEADLESS: '1', IOUINATOR_USER_DATA: profile(), ...extra },
+      args,
+    );
+    return app;
+  }
+
+  const exists = (selector: string) => app.evaluate((s) => document.querySelector(s) !== null, selector);
+  const text = (selector: string) =>
+    app.evaluate((s) => document.querySelector(s)?.textContent ?? null, selector);
+  const focus = (selector: string) =>
+    app.evaluate((s) => document.querySelector<HTMLElement>(s)!.focus(), selector);
+  const ready = () => expect.poll(() => exists(PERSON_FIELD), 'the panes are drawn').toBe(true);
+  const transactions = () =>
+    app.evaluate(() =>
+      [...document.querySelectorAll('.iou-transaction')].map((r) => r.getAttribute('aria-label')),
+    );
+  const people = () =>
+    app.evaluate(() => [...document.querySelectorAll('.iou-person-name')].map((p) => p.textContent));
+  const flattened = () =>
+    app.evaluate(() =>
+      [...document.querySelectorAll('[role=radio]')].some(
+        (r) => r.textContent === 'Flattened' && r.getAttribute('aria-checked') === 'true',
+      ),
+    );
+
+  /** Presses the button called `name`, once it is there. */
+  const press = (name: string, inside = 'body') =>
+    expect
+      .poll(
+        () =>
+          app.evaluate(
+            (b) => {
+              const buttons = [...document.querySelectorAll<HTMLElement>(`${b.inside} button`)];
+              const button = buttons.find((x) => x.textContent === b.name);
+              button?.click();
+              return button !== undefined;
+            },
+            { name, inside },
+          ),
+        { message: `the button ${name}` },
+      )
+      .toBe(true);
+
+  /**
+   * A first start on a fresh profile asks where to keep ledgers: take Documents/IOUinator inside the profile (a
+   * check never uses iCloud Drive).
+   */
+  async function firstStart(): Promise<void> {
+    await press('Use Documents/IOUinator');
+    await ready();
+    expect(await exists('[role=dialog]')).toBe(false);
+  }
+
+  async function addPeople(...names: string[]): Promise<void> {
+    for (const name of names) {
+      await focus(PERSON_FIELD);
+      await app.type(name);
+      await press('Add', '.iou-add-person');
+      await expect.poll(people).toContain(name);
     }
+  }
+
+  /** Records a transaction between the first two people. */
+  async function addTransaction(amount: string, description: string): Promise<void> {
+    await focus('#iou-new-amount');
+    await app.type(amount);
+    await focus('#iou-new-for');
+    await app.type(description);
+    await press('Add', '.iou-transaction-form');
+  }
+
+  /** The ledger on disk. A new one is an empty file until its first save. */
+  const saved = (): SavedLedger | null => {
+    const json = existsSync(ledgerFile()) ? readFileSync(ledgerFile(), 'utf8') : '';
+    return json === '' ? null : (JSON.parse(json) as SavedLedger);
+  };
+  const savedPeople = () => saved()?.people.map((p) => p.name);
+
+  test.beforeEach(() => {
+    // realpath: macOS's temp folder is behind a symlink, and the app may report the real path.
+    temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
+  });
+
+  test.afterEach(async () => {
+    if (app.process.exitCode === null) app.process.kill();
+    await app.exited;
+    forgetStorage(profile());
+    rmSync(temp, { recursive: true, force: true });
+  });
+
+  test('the desktop app starts headless, records a debt, and keeps its ledger and settings', async () => {
+    launch();
+    await firstStart();
+    // The status bar names the folder the ledgers are in.
+    await expect.poll(() => text('.iou-status')).toContain('Ledgers in IOUinator');
+    await addPeople('Sam', 'Alex');
+    await addTransaction('12.50', 'Pizza');
+    // The one ledger, `Ledger.iou.json`, saved as JSON, with no lock or temporary file beside it.
+    await expect
+      .poll(() => saved()?.transactions.map((t) => t.cents), { message: 'the ledger is saved' })
+      .toEqual([1250]);
+    await expect.poll(() => readdirSync(ledgers())).toEqual(['Ledger.iou.json']);
+    await expect.poll(() => exists('.iou-drawing svg'), 'the diagram is drawn').toBe(true);
+
+    // Flatten Debts from the menu bar: the page follows, and the menu keeps the tick.
+    expect(await app.checked('view.flatten')).toBe(false);
+    await app.clickMenu('view.flatten');
+    await expect.poll(flattened).toBe(true);
+    await expect.poll(() => app.checked('view.flatten')).toBe(true);
+    // Choosing the appearance that is already on: the system unticks the item, and the page puts the tick back.
+    await app.clickMenu('view.themeSystem');
+    await expect.poll(() => app.checked('view.themeSystem')).toBe(true);
+    // In a text field the menu's Undo takes back typing, not the ledger's last change.
+    await focus('#iou-new-amount');
+    await app.type('9');
+    await app.clickMenu('edit.undo');
+    await expect.poll(transactions).toEqual(['Sam owes Alex $12.50 for Pizza']);
+    expect((await app.window()).visible, 'no window shows on the screen').toBe(false);
+    expect(await app.pageErrors()).toEqual([]);
+    await app.close();
+    expect(app.process.exitCode).toBe(0);
+    expect(app.stderr).toBe('');
+
+    launch();
+    await ready();
+    await expect.poll(flattened, 'the view is remembered').toBe(true);
+    await expect
+      .poll(transactions, { message: 'the ledger is reopened' })
+      .toEqual(['Sam owes Alex $12.50 for Pizza']);
+    // ⌘Z has nothing to undo, and ⌘N (Ctrl+N) belongs to the app here, not to a browser.
+    await app.clickMenu('file.new');
+    await expect.poll(() => readdirSync(ledgers()).sort()).toEqual(['Ledger 2.iou.json', 'Ledger.iou.json']);
+    expect(await app.pageErrors()).toEqual([]);
+  });
+
+  test('the page may copy and reach its ledger folder, and nothing else', async () => {
+    launch();
+    await firstStart();
+    // Copying and file versions need a secure page.
+    expect(await app.evaluate(() => isSecureContext && 'clipboard' in navigator && 'subtle' in crypto)).toBe(
+      true,
+    );
+    for (const name of ['camera', 'geolocation', 'microphone', 'notifications'])
+      expect(
+        await app.evaluate(
+          (n) =>
+            navigator.permissions.query({ name: n as PermissionName }).then(
+              (p) => p.state,
+              () => 'unknown',
+            ),
+          name,
+        ),
+        name,
+      ).not.toBe('granted');
+    // The shell's commands are the app's own: Tauri's are refused.
+    const invoke = (command: string, args: object) =>
+      app.evaluate(
+        (c) =>
+          (
+            globalThis as unknown as {
+              __TAURI_INTERNALS__: { invoke(name: string, args: object): Promise<unknown> };
+            }
+          ).__TAURI_INTERNALS__
+            .invoke(c.command, c.args)
+            .then(
+              () => 'allowed',
+              (e: unknown) => String(e),
+            ),
+        { command, args },
+      );
+    expect(await invoke('plugin:opener|open_url', { url: 'https://example.com/' })).toContain('not allowed');
+    expect(await invoke('plugin:dialog|open', { options: {} })).toContain('not allowed');
+    // Paths that leave the folder are refused.
+    const reply = await app.evaluate(() =>
+      (
+        globalThis as unknown as {
+          iouinatorNative: { folder(op: string, args: unknown[]): Promise<{ ok: boolean; kind: string }> };
+        }
+      ).iouinatorNative.folder('read', ['../../window-state.json']),
+    );
+    expect(reply).toMatchObject({ ok: false, kind: 'name' });
+
+    // Copy Diagram as Mermaid from the menu bar counts as the user's act, without which WebKit refuses to copy. The
+    // text stays in the page: a check never writes over the clipboard of the person at the computer.
+    await addPeople('Sam', 'Alex');
+    await addTransaction('10', 'Taxi');
+    await app.evaluate(() => {
+      navigator.clipboard.writeText = (copied) => {
+        document.documentElement.dataset.copied = `${navigator.userActivation.isActive} ${copied}`;
+        return Promise.resolve();
+      };
+    });
+    await app.clickMenu('edit.copyMermaid');
+    await expect
+      .poll(() => app.evaluate(() => document.documentElement.dataset.copied))
+      .toMatch(/^true flowchart/);
+    expect(await app.pageErrors()).toEqual([]);
+  });
+
+  test('on a Mac the top bar is the title bar, and Tab reaches the buttons', async () => {
+    launch();
+    await firstStart();
+    expect(await exists('html.iou-unified'), 'other systems keep their own frame').toBe(MAC);
+    if (!MAC) return;
+    // The traffic lights sit in the middle of the page's 44 px top bar.
+    expect(Math.abs((await app.window()).lights! - 22)).toBeLessThanOrEqual(1);
+    const region = (selector: string) =>
+      app.evaluate(
+        (s) => getComputedStyle(document.querySelector(s)!).getPropertyValue('--app-region').trim(),
+        selector,
+      );
+    expect([await region('.iou-top'), await region('.iou-top button')]).toEqual(['drag', 'no-drag']);
+    // A press on it drags the window, so it isn't a click beside an open dialog, which would close it.
+    await app.clickMenu('app.settings');
+    await expect.poll(() => exists('[role=dialog]')).toBe(true);
+    const clickAt = async (x: number, y: number) => void (await app.request('mouse', `${x},${y}`));
+    await clickAt(300, 10);
+    expect(await exists('[role=dialog]')).toBe(true);
+    await clickAt(20, 300);
+    await expect.poll(() => exists('[role=dialog]')).toBe(false);
+
+    await focus(PERSON_FIELD);
+    await app.tab();
+    await expect
+      .poll(() => app.evaluate(() => document.activeElement?.matches('.iou-add-person button')))
+      .toBe(true);
   });
 
   test('a change made just before quitting is there after a restart, and a change on disk is picked up', async () => {
-    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
-    const profile = path.join(temp, 'profile');
-    const file = path.join(profile, 'Documents', 'IOUinator', 'Ledger.iou.json');
-    const launch = () =>
-      electron.launch({
-        cwd: DESKTOP,
-        args: ['out/main.js'],
-        env: { ...process.env, IOUINATOR_HEADLESS: '1', IOUINATOR_USER_DATA: profile },
-      });
-    try {
-      const app = await launch();
-      try {
-        const window = await app.firstWindow();
-        await firstStart(window);
-        await addPeople(window, 'Sam');
-      } finally {
-        // Straight away: no waiting for the save a moment after the change.
-        await closeApp(app);
-      }
+    launch();
+    await firstStart();
+    await addPeople('Sam');
+    // Straight away: no waiting for the save a moment after the change.
+    await app.close();
 
-      const again = await launch();
-      try {
-        const window = await again.firstWindow();
-        const errors = watchErrors(window);
-        await waitForApp(window);
-        // Saved before quitting, or kept as unsaved changes to restore: either way Sam is back.
-        const restore = window.getByRole('button', { name: 'Restore', exact: true });
-        const sam = window.getByRole('button', { name: /^Sam / });
-        await expect(restore.or(sam)).toBeVisible();
-        if (await restore.isVisible()) await restore.click();
-        await expect(sam).toBeVisible();
-        await expect
-          .poll(() => JSON.parse(readFileSync(file, 'utf8')).people.map((p: { name: string }) => p.name), {
-            message: 'the ledger is saved',
-          })
-          .toEqual(['Sam']);
+    launch();
+    await ready();
+    // Saved before quitting, or kept as unsaved changes to restore: either way Sam is back.
+    const back = async () => (await people()).includes('Sam') || (await exists('[role=dialog]'));
+    await expect.poll(back).toBe(true);
+    if (await exists('[role=dialog]')) await press('Restore');
+    await expect.poll(people).toEqual(['Sam']);
+    await expect.poll(savedPeople, { message: 'the ledger is saved' }).toEqual(['Sam']);
 
-        // Another app adds Kim to the file. With nothing unsaved, coming to the front takes the change.
-        const ledger = JSON.parse(readFileSync(file, 'utf8')) as { people: { id: string; name: string }[] };
-        ledger.people.push({ id: 'outside', name: 'Kim' });
-        writeFileSync(file, JSON.stringify(ledger, null, 2));
-        await window.evaluate(() => dispatchEvent(new Event('focus')));
-        await expect(window.getByRole('button', { name: /^Kim / })).toBeVisible();
-        expect(errors).toEqual([]);
-      } finally {
-        await closeApp(again);
-      }
-    } finally {
-      rmSync(temp, { recursive: true, force: true });
-    }
+    // Another app adds Kim to the file. With nothing unsaved, coming to the front takes the change.
+    const ledger = saved()!;
+    ledger.people.push({ id: 'outside', name: 'Kim' });
+    writeFileSync(ledgerFile(), JSON.stringify(ledger, null, 2));
+    await app.evaluate(() => void dispatchEvent(new Event('focus')));
+    await expect.poll(people).toEqual(['Sam', 'Kim']);
+    expect(await app.pageErrors()).toEqual([]);
   });
 
-  test('--headless alone runs muted on a throwaway profile and shows no native UI', async () => {
-    // The app's temporary folder goes in one of the test's own, which the test removes afterwards.
-    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
+  for (const [how, quit] of [
+    ['its window closes', () => app.close()],
+    ...(MAC ? [['it is quit from the Dock', () => app.terminate()] as const] : []),
+  ] as const) {
+    test(`a change that could not be saved yet is offered again after ${how}`, async () => {
+      launch();
+      await firstStart();
+      await addPeople('Sam');
+      await expect.poll(savedPeople).toEqual(['Sam']);
+      await expect.poll(() => readdirSync(ledgers())).toEqual(['Ledger.iou.json']);
+      chmodSync(ledgers(), 0o500);
+      try {
+        // The app is still trying to save when it quits, so nothing but quitting keeps the change.
+        await focus(PERSON_FIELD);
+        await app.type('Alex');
+        const kept = await app.evaluate(() => {
+          document.querySelector<HTMLElement>('.iou-add-person button')!.click();
+          return Object.keys(localStorage).some((k) => k.startsWith('iouinator.snapshot.'));
+        });
+        expect(kept).toBe(false);
+        await quit();
+      } finally {
+        chmodSync(ledgers(), 0o700);
+      }
+      expect(app.process.exitCode).toBe(0);
+      expect(savedPeople()).toEqual(['Sam']);
+
+      launch();
+      await press('Restore');
+      await expect.poll(savedPeople).toEqual(['Sam', 'Alex']);
+    });
+  }
+
+  test('--headless alone runs on a throwaway profile and shows no native UI', async () => {
     const { IOUINATOR_HEADLESS: _headless, IOUINATOR_USER_DATA: _userData, ...inherited } = process.env;
-    const env = { ...inherited, TMPDIR: temp };
-    const app = await electron.launch({ cwd: DESKTOP, args: ['out/main.js', '--headless'], env });
-    try {
-      const profile = realpathSync(await app.evaluate(({ app }) => app.getPath('userData')));
-      expect(path.dirname(profile), 'a profile made for this run').toBe(temp);
-      expect(path.basename(profile)).toMatch(/^iouinator-headless-/);
-      const window = await app.firstWindow();
-      const errors = watchErrors(window);
-      await firstStart(window);
-      expect(
-        await app.evaluate(({ BrowserWindow }) =>
-          BrowserWindow.getAllWindows()[0]!.webContents.isAudioMuted(),
-        ),
-      ).toBe(true);
-      // A right-click is recorded, not shown as a menu on the screen.
-      await personField(window).click({ button: 'right' });
-      await expect
-        .poll(() =>
-          app.evaluate(
-            () =>
-              (globalThis as { iouinatorHeadless?: { contextMenus: string[][] } }).iouinatorHeadless
-                ?.contextMenus.length,
-          ),
-        )
-        .toBe(1);
-      expect(
-        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible())),
-        'no window shows on the screen',
-      ).toBe(false);
-      expect(errors).toEqual([]);
-    } finally {
-      await closeApp(app);
-      rmSync(temp, { recursive: true, force: true });
-    }
+    // The app's temporary folder goes in one of the test's own, which the test removes afterwards.
+    app = new DesktopApp({ ...inherited, TMPDIR: temp, TEMP: temp, TMP: temp }, ['--headless']);
+    await firstStart();
+    expect(readdirSync(temp)).toEqual([expect.stringMatching(/^iouinator-headless-/)]);
+    // A right-click in a field, and the two file dialogs, are recorded, not shown on the screen.
+    await app.evaluate((s) => {
+      const asked = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      document.querySelector(s)!.dispatchEvent(asked);
+      if (!asked.defaultPrevented) throw new Error('The menu would have opened.');
+    }, PERSON_FIELD);
+    await expect.poll(async () => (await app.log()).context_menus).toBe(1);
+    await app.clickMenu('file.export');
+    await expect.poll(async () => (await app.log()).dialogs).toEqual(['Export Ledger']);
+    await app.clickMenu('file.folder');
+    await expect
+      .poll(async () => (await app.log()).dialogs)
+      .toEqual(['Export Ledger', 'Choose Ledger Folder']);
+    // The dialog answered Cancel: the ledger that was open still is.
+    await ready();
+    expect((await app.window()).visible, 'no window shows on the screen').toBe(false);
+    expect(await app.pageErrors()).toEqual([]);
+  });
+
+  test('a ledger folder that is gone is asked about, and one that is there opens', async () => {
+    mkdirSync(profile());
+    const chosen = path.join(temp, 'Shared');
+    writeFileSync(path.join(profile(), 'folder.json'), `${JSON.stringify({ folder: chosen })}\n`);
+    launch();
+    await expect.poll(() => text('[role=dialog]')).toContain(chosen);
+    await app.close();
+    cpSync(fileURLToPath(new URL('./folders/Shared', import.meta.url)), chosen, { recursive: true });
+    launch();
+    await expect.poll(transactions).toEqual(['Sam owes Alex $12.50 for Pizza']);
+    expect(await text('.iou-status')).toContain('Ledgers in Shared');
+    // Delete Ledger moves the file to the folder's trash, and Undo moves it back.
+    const trash = path.join(chosen, '.iouinator', 'trash');
+    await app.clickMenu('file.delete');
+    await expect.poll(() => readdirSync(trash).sort()).toEqual(['Old.iou.json', 'Trip.iou.json']);
+    await press('Undo');
+    await expect.poll(() => readdirSync(trash)).toEqual(['Old.iou.json']);
+    await expect.poll(() => readdirSync(chosen).sort()).toEqual(['.iouinator', 'Trip.iou.json']);
   });
 
   test('a newer release shows in the status bar, and Download opens its page', async () => {
-    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
     const page = 'https://github.com/gridlocdev/iouinator/releases/tag/v99.0.0';
-    const app = await electron.launch({
-      cwd: DESKTOP,
-      args: ['out/main.js'],
-      env: {
-        ...process.env,
-        IOUINATOR_HEADLESS: '1',
-        IOUINATOR_USER_DATA: path.join(temp, 'profile'),
-        IOUINATOR_TEST_RELEASE: JSON.stringify({ tag_name: 'v99.0.0', html_url: page }),
-      },
-    });
-    try {
-      const window = await app.firstWindow();
-      const errors = watchErrors(window);
-      await firstStart(window);
-      await expect(window.locator('.iou-notice')).toContainText('IOUinator 99.0.0 is available.');
-      await window.getByRole('link', { name: 'Download' }).click();
-      await expect
-        .poll(() =>
-          app.evaluate(
-            () =>
-              (globalThis as { iouinatorHeadless?: { openedLinks: string[] } }).iouinatorHeadless
-                ?.openedLinks,
-          ),
-        )
-        .toEqual([page]);
-      expect(errors).toEqual([]);
-    } finally {
-      await closeApp(app);
-      rmSync(temp, { recursive: true, force: true });
+    launch({ IOUINATOR_TEST_RELEASE: JSON.stringify({ tag_name: 'v99.0.0', html_url: page }) });
+    await firstStart();
+    await expect.poll(() => text('.iou-notice')).toContain('IOUinator 99.0.0 is available.');
+    if (MAC) {
+      await app.click('.iou-notice a');
+      await expect.poll(async () => (await app.log()).opened_links).toEqual([page]);
     }
+    // Nor can the page leave the app.
+    await app.evaluate(() => void (location.href = 'https://example.com/'));
+    expect(await exists(PERSON_FIELD)).toBe(true);
+    expect(await app.pageErrors()).toEqual([]);
   });
 
-  for (const [kind, crash] of [
-    ['an uncaught exception', 'throw'],
-    ['an unhandled rejection', 'reject'],
-  ] as const) {
-    test(`${kind} in a headless run exits instead of showing a dialog`, async () => {
-      const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'iouinator-e2e-')));
-      const app = await electron.launch({
-        cwd: DESKTOP,
-        args: ['out/main.js', '--headless'],
-        env: { ...process.env, IOUINATOR_USER_DATA: path.join(temp, 'profile') },
-      });
-      const child = app.process();
-      let stderr = '';
-      child.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
-      try {
-        await firstStart(await app.firstWindow());
-        const exited = new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code)));
-        await app.evaluate((_electron, how) => {
-          setTimeout(() => {
-            const error = new Error('a deliberate error from the check');
-            if (how === 'throw') throw error;
-            void Promise.reject(error);
-          });
-        }, crash);
-        expect(await exited, 'the app exits with an error code').toBe(1);
-        expect(stderr).toContain('a deliberate error from the check');
-      } finally {
-        if (child.exitCode === null) child.kill();
-        rmSync(temp, { recursive: true, force: true });
-      }
-      await expect
-        .poll(() => alive(child.pid!), { message: 'no Electron process is left running' })
-        .toBe(false);
+  test('the first start takes over the settings of the Electron versions, once', async () => {
+    cpSync(OLD_PROFILE, profile(), { recursive: true });
+    launch();
+    await firstStart();
+    const theme = () => app.evaluate(() => document.documentElement.dataset.theme ?? 'system');
+    expect(await theme(), 'the old app was dark').toBe('dark');
+    expect(await flattened(), 'and flattened').toBe(true);
+    await app.clickMenu('view.themeLight');
+    await expect.poll(theme).toBe('light');
+    await app.close();
+    launch();
+    await ready();
+    expect(await theme(), 'a later choice stays').toBe('light');
+    expect(await flattened()).toBe(true);
+  });
+
+  for (const where of ['main', 'other'] as const) {
+    test(`a bug on the ${where} thread of a headless run exits instead of showing a crash report`, async () => {
+      launch();
+      await firstStart();
+      app.request('panic', where).catch(() => {});
+      expect(await app.exited, 'the app exits with an error code').toBe(1);
+      expect(app.stderr).toContain('a deliberate error from the check');
     });
   }
+
+  test('a check that dies leaves no app behind', async () => {
+    launch();
+    await firstStart();
+    app.process.stdin!.end();
+    expect(await app.exited).toBe(0);
+  });
 });

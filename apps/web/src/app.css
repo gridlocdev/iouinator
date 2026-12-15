@@ -597,7 +597,8 @@ button.iou-ledger-name:hover {
 
 /*
  * macOS desktop app: no title bar. The top bar holds the traffic lights and drags the window; the window is
- * translucent behind the page, so the people pane lets the desktop through a little.
+ * translucent behind the page, so the people pane lets the desktop through a little. `--app-region` marks what
+ * drags the window, and the controls that don't (apps/desktop/src-tauri/src/bridge.js).
  */
 html.iou-unified {
   --iou-titlebar: 44px;
@@ -615,8 +616,8 @@ html.iou-unified .iou-people {
 html.iou-unified .iou-top {
   min-height: max(44px, var(--iou-titlebar));
   padding-left: max(12px, calc(var(--iou-titlebar) * 1.8));
-  -webkit-app-region: drag;
+  --app-region: drag;
 }
 html.iou-unified :is(button, input, select, textarea, a, [role='menu'], [role='dialog']) {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
