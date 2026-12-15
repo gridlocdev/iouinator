@@ -2,7 +2,7 @@ import { effect, signal } from '@preact/signals';
 import { render } from 'preact';
 import '@iouinator/ui/styles.css';
 import './app.css';
-import { every, listenForKeys, localKeep, localSettings } from '@iouinator/ui';
+import { every, listenForKeys, listenForMenuKey, localKeep, localSettings } from '@iouinator/ui';
 import { App } from './app/App.tsx';
 import { buildCommands } from './app/commands.ts';
 import { AppController } from './app/controller.ts';
@@ -43,6 +43,7 @@ function start(): void {
     catalog,
     () => app.blocked() || app.menu.value !== null || folders.current.value === null,
   );
+  listenForMenuKey(window);
   if (import.meta.env.DEV) Object.assign(globalThis, { iouinator: { app, catalog, folders } });
 
   if (native?.chrome === 'unified') {

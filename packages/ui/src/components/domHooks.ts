@@ -73,6 +73,18 @@ export function useRovingFocus(ref: RefObject<HTMLElement | null>, request = 0):
   }, [ref, request]);
 }
 
+/**
+ * Calls `recover` when what the keyboard was on is gone (`gone`) and the keyboard is nowhere. Chromium says so with
+ * a `focusout` as it removes the element; WebKit and Firefox say nothing.
+ */
+export function useFocusLost(gone: boolean, recover: () => void): void {
+  const run = useRef(recover);
+  run.current = recover;
+  useLayoutEffect(() => {
+    if (gone && document.activeElement === document.body) run.current();
+  }, [gone]);
+}
+
 /** Scrolls the element inside `ref` that `selector` finds into view whenever the selector changes. */
 export function useScrollIntoView(ref: RefObject<HTMLElement | null>, selector: string | null): void {
   useEffect(() => {

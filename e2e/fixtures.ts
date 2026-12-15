@@ -106,5 +106,12 @@ export function storedLedger(page: Page, name: string): Promise<string | null> {
   }, `${name}.iou.json`);
 }
 
+/**
+ * The key that moves to the next control. In Safari on a Mac plain Tab skips buttons unless the user turned that
+ * on, and Option-Tab stops at everything; the desktop app's web view always stops at everything.
+ */
+export const tabKey = (browserName: string) =>
+  browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+
 /** The status bar's notice. */
 export const notice = (page: Page) => page.locator('.iou-notice');

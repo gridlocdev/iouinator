@@ -163,6 +163,12 @@ fuzz runs="500":
 e2e *args: build-web
     pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
 
+# The same scenarios on WebKit, the engine of Safari.
+[group('quality')]
+[positional-arguments]
+e2e-webkit *args: build-web
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=webkit "$@"
+
 # Desktop smoke test: the built Electron app, headless, with a throwaway profile.
 [group('quality')]
 e2e-desktop: build-desktop

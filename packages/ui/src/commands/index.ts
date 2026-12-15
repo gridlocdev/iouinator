@@ -30,4 +30,4 @@ export {
   type Shortcut,
   type ShortcutEvent,
 } from './shortcut.ts';
-export { captureKeys, keyFocus, listenForKeys } from './keys.ts';
+export { captureKeys, keyFocus, listenForKeys, listenForMenuKey } from './keys.ts';

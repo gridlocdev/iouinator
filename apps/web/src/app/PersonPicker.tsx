@@ -102,6 +102,12 @@ export function PersonPicker({
         aria-activedescendant={open ? optionId(index) : undefined}
         aria-describedby={describedBy}
         aria-invalid={invalid}
+        // A press focuses the button, so the open list has the keys. WebKit doesn't do that for a button, and
+        // would take the keyboard away from it instead.
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.focus();
+        }}
         onClick={() => (open ? close() : show())}
         onKeyDown={onKeyDown}
         // Space opens on key down; its key up would click the button and close the list again.

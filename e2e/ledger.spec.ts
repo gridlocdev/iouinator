@@ -11,6 +11,7 @@ import {
   personField,
   runCommand,
   storedLedger,
+  tabKey,
   test,
   totals,
   transactionList,
@@ -154,7 +155,10 @@ test.describe('Transactions', () => {
     await expect(transactionList(page).getByRole('option')).toHaveCount(1);
   });
 
-  test('From and To: while the list is open, Tab and Shift+Tab move through the names', async ({ page }) => {
+  test('From and To: while the list is open, Tab and Shift+Tab move through the names', async ({
+    page,
+    browserName,
+  }) => {
     await addPeople(page, 'Sam', 'Alex', 'Jo');
     const form = page.getByRole('form', { name: 'New transaction' });
     const from = form.getByRole('combobox', { name: 'From' });
@@ -163,7 +167,7 @@ test.describe('Transactions', () => {
 
     // Closed, Tab goes on to the next field.
     await from.focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(browserName));
     await expect(to).toBeFocused();
 
     await page.keyboard.press('Space');
@@ -180,6 +184,24 @@ test.describe('Transactions', () => {
     await page.keyboard.press('Enter');
     await expect(to).toHaveAttribute('aria-expanded', 'false');
     await expect(to).toHaveText('Jo');
+
+    // Opened with the mouse, the list takes the same keys, and a click elsewhere closes it.
+    await to.click();
+    await expect(to).toBeFocused();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Enter');
+    await expect(to).toHaveText('Sam');
+    await to.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(to).toHaveText('Jo');
+    await to.click();
+    await expect(to).toHaveAttribute('aria-expanded', 'true');
+    await to.click();
+    await expect(to, 'a second click closes it').toHaveAttribute('aria-expanded', 'false');
+    await to.click();
+    await form.getByLabel('Amount').click();
+    await expect(to).toHaveAttribute('aria-expanded', 'false');
 
     // Picking the person in the other picker swaps the two.
     await from.click();
@@ -212,8 +234,17 @@ test.describe('Transactions', () => {
 });
 
 test.describe('Who owes whom', () => {
-  test('⇧⌘C copies the diagram as Mermaid text', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('⇧⌘C copies the diagram as Mermaid text', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium')
+      // Headless Chromium has a clipboard of its own.
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // WebKit writes to the computer's real clipboard, which a check must leave alone: the page keeps the text.
+    else
+      await page.evaluate(() => {
+        let copied = '';
+        navigator.clipboard.writeText = (text) => Promise.resolve(void (copied = text));
+        navigator.clipboard.readText = () => Promise.resolve(copied);
+      });
     await addPeople(page, 'Sam', 'Alex');
     await addTransaction(page, 'Sam', 'Alex', '10', 'Pizza');
     await pressKey(page, 'ControlOrMeta+Shift+KeyC');
@@ -315,19 +346,23 @@ test.describe('Ledger files', () => {
     await expect(person(page, 'Sam')).toBeVisible();
   });
 
-  test('saves the ledger as JSON in the browser and opens it again', async ({ page }) => {
-    await addPeople(page, 'Sam', 'Alex');
-    await addTransaction(page, 'Sam', 'Alex', '7', 'Lunch');
-    await expect
-      .poll(async () => JSON.parse((await storedLedger(page, FIRST_LEDGER)) ?? '{}').transactions?.length)
-      .toBe(1);
-    await page.reload();
-    await expect(row(page, 'Sam owes Alex $7.00 for Lunch')).toBeVisible();
+  test(
+    'saves the ledger as JSON in the browser and opens it again',
+    { tag: '@browser-storage' },
+    async ({ page }) => {
+      await addPeople(page, 'Sam', 'Alex');
+      await addTransaction(page, 'Sam', 'Alex', '7', 'Lunch');
+      await expect
+        .poll(async () => JSON.parse((await storedLedger(page, FIRST_LEDGER)) ?? '{}').transactions?.length)
+        .toBe(1);
+      await page.reload();
+      await expect(row(page, 'Sam owes Alex $7.00 for Lunch')).toBeVisible();
 
-    await runCommand(page, 'New Ledger');
-    await expect(page.getByRole('button', { name: /^Ledger: Ledger 2\./ })).toBeVisible();
-    await expect(peoplePane(page)).toContainText('No one yet.');
-  });
+      await runCommand(page, 'New Ledger');
+      await expect(page.getByRole('button', { name: /^Ledger: Ledger 2\./ })).toBeVisible();
+      await expect(peoplePane(page)).toContainText('No one yet.');
+    },
+  );
 
   test('opens a folder read-only where the browser has no folder picker (Firefox, Safari)', async ({
     page,
@@ -451,7 +486,10 @@ test.describe('Commands and shortcuts', () => {
 
 test.describe('Keyboard focus', () => {
   for (const theme of ['light', 'dark'] as const) {
-    test(`the app draws every focus itself, never the browser's outline (${theme})`, async ({ page }) => {
+    test(`the app draws every focus itself, never the browser's outline (${theme})`, async ({
+      page,
+      browserName,
+    }) => {
       await page.emulateMedia({ colorScheme: theme });
       await addPeople(page, 'Sam', 'Alex');
       await addTransaction(page, 'Sam', 'Alex', '5', 'Taxi');
@@ -459,7 +497,7 @@ test.describe('Keyboard focus', () => {
       // Tab through the whole window: every stop shows the app's own focus.
       const seen = new Set<string>();
       for (let i = 0; i < 40; i++) {
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(tabKey(browserName));
         const what = await page.evaluate(() => {
           const el = document.activeElement;
           return el && el !== document.body
@@ -528,6 +566,22 @@ test.describe('Keyboard focus', () => {
     await chosenAndFocused(two);
   });
 
+  test('after the only transaction is deleted and brought back, keys leave the list alone until it has the keyboard', async ({
+    page,
+  }) => {
+    await addPeople(page, 'Sam', 'Alex');
+    await addTransaction(page, 'Sam', 'Alex', '5', 'Taxi');
+    await currentRow(page).focus();
+    await page.keyboard.press('Delete');
+    await expect(transactionList(page)).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+KeyZ');
+    await expect(row(page, 'for Taxi')).toBeVisible();
+    await expect(row(page, 'for Taxi')).not.toBeFocused();
+    for (const key of ['ArrowUp', 'Delete']) await page.keyboard.press(key);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(row(page, 'for Taxi')).toHaveAttribute('aria-selected', 'false');
+  });
+
   test('with reduced motion, a menu opened from the keyboard takes it at once, and Esc closes it', async ({
     page,
   }) => {
@@ -536,8 +590,13 @@ test.describe('Keyboard focus', () => {
     await addTransaction(page, 'Sam', 'Alex', '5', 'Taxi');
     const taxi = row(page, 'for Taxi');
     await currentRow(page).focus();
-    await page.keyboard.press('ContextMenu');
     const menu = page.getByRole('menu');
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(taxi).toBeFocused();
+    await page.keyboard.press('ContextMenu');
     await expect(menu).toBeVisible();
     await expect(menu.getByRole('menuitem').first(), 'the menu has the keyboard').toBeFocused();
     await page.keyboard.press('Escape');

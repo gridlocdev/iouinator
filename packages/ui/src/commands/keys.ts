@@ -40,6 +40,24 @@ export function listenForKeys(target: Window, catalog: CommandCatalog, blocked: 
 }
 
 /**
+ * Opens the page's own right-click menus from the keyboard, with the menu key or Shift+F10. Browsers do this
+ * themselves, except WebKit on a Mac. Where the page has no menu of its own, the key is left to the browser.
+ * Returns a function that stops listening.
+ */
+export function listenForMenuKey(target: Window): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    const menuKey = e.key === 'ContextMenu' && !e.shiftKey;
+    const shiftF10 = e.key === 'F10' && e.shiftKey;
+    if (e.defaultPrevented || !(menuKey || shiftF10) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const asked = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    target.document.activeElement?.dispatchEvent(asked);
+    if (asked.defaultPrevented) e.preventDefault();
+  };
+  target.addEventListener('keydown', onKey);
+  return () => target.removeEventListener('keydown', onKey);
+}
+
+/**
  * Takes every key press on `target` before the app sees it and hands it to `onKey`, for the Keyboard Shortcuts
  * window's "press a shortcut" mode. Escape is never taken: it ends the capture and goes on to the app as usual.
  * If `onKey` throws, the capture ends, so a bug can't leave every key swallowed, and so does `idleMs` with no key

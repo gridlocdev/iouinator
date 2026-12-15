@@ -13,6 +13,7 @@ export {
   isUndoKey,
   keyFocus,
   listenForKeys,
+  listenForMenuKey,
   matchRank,
   parseSequence,
   parseShortcut,
@@ -48,6 +49,7 @@ export { after, debounce, every, nextFrame, wait } from './schedule.ts';
 export {
   useAsyncMarkup,
   CURRENT_ITEM,
+  useFocusLost,
   useFocusRequest,
   useFocusWhen,
   useKeyCapture,

@@ -1,7 +1,7 @@
 /** The Transactions pane (PRD §4): the form above, the list below, with the filter between. */
 import { useRef } from 'preact/hooks';
 import { formatCents } from '@iouinator/core';
-import { useFocusRequest, useRovingFocus, useScrollIntoView, submitByKey } from '@iouinator/ui';
+import { useFocusLost, useFocusRequest, useRovingFocus, useScrollIntoView, submitByKey } from '@iouinator/ui';
 import type { AppController } from './controller.ts';
 import { TransactionFields, useTransactionDraft } from './TransactionFields.tsx';
 
@@ -84,6 +84,7 @@ function TransactionList({ app }: { readonly app: AppController }) {
   useScrollIntoView(list, chosen === null ? null : `[data-id="${chosen}"]`);
   const focus = app.focus.value;
   useRovingFocus(list, focus.target === 'list' ? focus.n : 0);
+  useFocusLost(rows.length === 0, () => (app.listFocused.value = false));
   // Under "Add at least two people…", an empty list has nothing more to say.
   if (all === 0 && app.ledger.value.people.length < 2) return null;
   if (rows.length === 0)

@@ -34,6 +34,7 @@ just test-watch   # the tests in watch mode
 just check-arch   # the architecture rules only
 just fuzz         # random ledgers flattened and checked on 500 seeds (FUZZ_SEED=<n> repeats one)
 just e2e          # browser scenarios against the built web client
+just e2e-webkit   # the same scenarios on WebKit, Safari's engine
 just e2e-desktop  # the desktop app, headless, on a throwaway profile
 ```
 

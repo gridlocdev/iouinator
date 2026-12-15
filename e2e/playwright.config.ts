@@ -21,6 +21,14 @@ export default defineConfig({
   },
   projects: [
     { name: 'web', testIgnore: /desktop\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    // Safari's engine.
+    // Playwright's WebKit has no private file storage, where the browser keeps ledgers.
+    {
+      name: 'webkit',
+      testIgnore: /desktop\.spec\.ts/,
+      grepInvert: /@browser-storage/,
+      use: { ...devices['Desktop Safari'] },
+    },
     { name: 'desktop', testMatch: /desktop\.spec\.ts/ },
   ],
   webServer: {
