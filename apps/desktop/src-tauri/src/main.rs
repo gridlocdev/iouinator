@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -315,6 +315,7 @@ fn exit_on_panic() {
 /// its unsaved work, and a write under way finishes.
 #[cfg(target_os = "macos")]
 fn finish_at_exit(window: &WebviewWindow) {
+    use std::time::Instant;
     let desktop = window.state::<Desktop>();
     if desktop.closing.swap(true, Ordering::SeqCst) {
         return;
