@@ -1,30 +1,37 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+### Before you update
+
+- **On Windows, uninstall the old version before you install this one.** The new installer doesn't replace it, so you would end up with two copies of IOUinator. Uninstalling the old one keeps your settings and ledgers.
+- **On Linux, the AppImage needs Ubuntu 22.04 or a system at least as new.**
+- If you build the desktop app yourself, you now need [Rust](https://rustup.rs) 1.94 or newer and [what Tauri needs on your system](https://tauri.app/start/prerequisites/).
 
 ### What's new
 
-- **What does this key do?** The Keyboard Shortcuts window has a **Press a Shortcut…** button: press any keys and it names the command each one runs, without running it. Esc or Stop ends it, and so do 30 seconds with no key.
+- **Find out what a key does.** Choose **Press a Shortcut…** in the Keyboard Shortcuts window (**⌘/**, or **Ctrl+/** on Windows and Linux) and press any keys: the window names the command they run, without running it. **Stop** or **Esc** ends it, and so do 30 seconds without a key.
+- **Undo brings back a deleted ledger.** After **Delete Ledger**, **⌘Z** restores it from the trash with all its people and transactions, and **⇧⌘Z** deletes it again.
+- **⌘↩ runs a window's main button.** In every window with a main button (**Save**, **Rename**, **Done**) and in the new person and new transaction forms, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking that button does, from any field. A button that deletes or discards something still needs a click.
 
 ### Improvements
 
-- **A much smaller desktop app that uses less memory.** The Mac app is about 11 MB instead of 294 MB and takes about half the memory, because it uses the system's web view instead of bringing its own browser. Your ledgers, settings and window position carry over. It needs macOS 13 or later.
-- **Ledgers in iCloud Drive.** On a Mac with iCloud Drive turned on, the desktop app's default ledger folder is now IOUinator at the top of iCloud Drive, not in Documents, and Export Ledger… starts there too. Windows, Linux and Macs without iCloud Drive keep Documents/IOUinator. A folder you already use stays where it is.
-- **⌘↩ from any field.** In every window with a main button (Save, Rename, Done) and in the new person and new transaction forms, **⌘↩** (**Ctrl+Enter** on Windows and Linux) does what clicking that button does, from any field. A button that deletes or discards something still needs a click.
-- **Clearer status bar.** On the desktop it says which folder holds your ledgers. Settings is a labelled button, and a notice's action (Undo, Download) is easier to see.
-- **Less to read when you start.** With fewer than two people the transactions pane shows one line, not two, and with two or more a hint says that clicking a person shows only their transactions.
-- **Undo brings back a deleted ledger.** After **Delete Ledger**, **⌘Z** restores it from the trash with all its people and transactions, and **⇧⌘Z** deletes it again.
-- **Deleting your only ledger says what happened.** The notice says a new, empty ledger was started, so it no longer looks as if the data was wiped.
-- **Focus you can always see.** Wherever the keyboard is shows in IOUinator's own colour, in light and dark. The transaction list and the Raw/Flattened switch are one Tab stop each, moved with the arrows, and after a delete, an undo or closing a dialog the keyboard is back on the chosen row.
+- **A much smaller desktop app that uses less memory.** The Mac app is about 11 MB instead of 294 MB and takes about half the memory, because it uses the system's web view instead of bringing its own browser. Your ledgers, settings and window position carry over.
+- **Ledgers go to iCloud Drive by default on a Mac.** When iCloud Drive is on, the desktop app's default ledger folder is IOUinator at the top of iCloud Drive instead of in Documents, and **Export Ledger…** starts there too. Windows, Linux and a Mac without iCloud Drive keep Documents/IOUinator. A folder you already use stays where it is.
+- **You can always see where the keyboard is.** The focus ring has IOUinator's own colour, in light and dark. The transaction list and the **Raw**/**Flattened** switch are one Tab stop each, and the arrow keys move inside them. After a delete, an undo or closing a window, the keyboard is back on the chosen row.
+- **A clearer status bar.** On the desktop it says which folder holds your ledgers. Settings is a labelled button, and the action in a notice (**Undo**, **Download**) is easier to see.
+- **Less to read when you start.** With fewer than two people the transactions pane shows one line instead of two. With two or more, a hint says that clicking a person shows only their transactions.
+- **Deleting your only ledger says what happened.** The notice tells you that a new, empty ledger was started, so it no longer looks as if everything was wiped.
+- **If you build IOUinator yourself**, `just install-desktop` asks to quit a running IOUinator, installs, and opens it again.
 
 ### Bugs fixed
 
-- **Errors point at the right field.** A missing description or person now marks that field and moves the keyboard there, not to Amount. An error also goes away when you move on from the form, and the hints in Amount and For read as examples.
-- **Readable buttons and chosen rows.** Text on the green accent was hard to read, worst in the dark theme. Both themes now meet the 4.5:1 contrast for text.
-- **The right-click menu takes the keyboard.** Opened with the menu key or Shift+F10, it now focuses its first item, so the arrows and Esc work in it.
-- **Safari: From and To work with the keyboard after a click.** A list opened with the mouse now takes the arrow keys, Tab, letters, Enter and Esc, and closes when you click somewhere else.
-- **Safari: the menu key and Shift+F10 open the right-click menu on a Mac.**
-- **Safari and Firefox: keys no longer act on the transaction list after it has lost the keyboard.** After deleting the only transaction and undoing that, the arrows and Delete could still choose and delete it.
+- Errors point at the right field. A missing description or person marks that field and moves the keyboard there, where it used to go to Amount. The error goes away when you move on from the form.
+- Text on green buttons and chosen rows is readable in both themes. It was hardest to read in the dark one.
+- The right-click menu takes the keyboard when you open it with the menu key or **Shift+F10**, so the arrow keys and **Esc** work in it.
+- In Safari, the **From** and **To** lists work from the keyboard after you open them with the mouse, and close when you click somewhere else.
+- In Safari on a Mac, the menu key and **Shift+F10** open the right-click menu.
+- In Safari and Firefox, keys no longer act on the transaction list after it has lost the keyboard. After you deleted the only transaction and undid that, **Delete** could remove it again.
 
 ## 1.1.0
 
